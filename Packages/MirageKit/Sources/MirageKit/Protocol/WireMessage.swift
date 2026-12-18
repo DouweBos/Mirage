@@ -24,6 +24,8 @@ public nonisolated enum WireMessage: Codable, Hashable, Sendable {
     case releaseVirtualDisplay
     /// Moves the Mac's focused window onto the client's own display (made for the request if missing), filling it.
     case moveFocusedWindow(VirtualDisplayRequest)
+    /// Keeps moving whichever window has focus onto the client's own display; nil stops.
+    case followFocus(VirtualDisplayRequest?)
 
     // Host to client
     case welcome(HostInfo)

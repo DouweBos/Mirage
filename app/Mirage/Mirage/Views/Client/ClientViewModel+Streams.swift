@@ -90,6 +90,7 @@ extension ClientViewModel {
     func setMatchesDeviceResolution(_ enabled: Bool) {
         matchesDeviceResolution = enabled
         defaults.set(enabled, forKey: MiragePreferences.Key.matchesDeviceResolution)
+        if !enabled, followsFocus { setFollowsFocus(false) }
         guard isConnected else { return }
         if enabled {
             requestVirtualDisplay()
@@ -127,7 +128,21 @@ extension ClientViewModel {
         if let own = displays.first(where: \.isVirtual) { pickDisplay(own.id) }
     }
 
-    private var deviceDisplayRequest: VirtualDisplayRequest {
+    /// Follows the Mac's focus onto this device's own display, which it turns on.
+    func setFollowsFocus(_ enabled: Bool) {
+        followsFocus = enabled
+        defaults.set(enabled, forKey: MiragePreferences.Key.followsFocus)
+        if enabled, !matchesDeviceResolution {
+            matchesDeviceResolution = true
+            defaults.set(true, forKey: MiragePreferences.Key.matchesDeviceResolution)
+        }
+        guard isConnected else { return }
+        requestedVirtualDisplay = requestedVirtualDisplay || enabled
+        connection.send(.followFocus(enabled ? deviceDisplayRequest : nil))
+        if enabled, let own = displays.first(where: \.isVirtual) { pickDisplay(own.id) }
+    }
+
+    var deviceDisplayRequest: VirtualDisplayRequest {
         let profile = DeviceProfile.current()
         return VirtualDisplayRequest(pixelWidth: profile.screenPixelWidth, pixelHeight: profile.screenPixelHeight,
                                      scale: profile.screenScale, refreshRate: min(profile.maxFramesPerSecond, 120))

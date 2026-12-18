@@ -46,6 +46,8 @@ final class ClientViewModel {
     /// Where a pinch left each display's zoom, relative to fit; none means resting at fit or fill.
     @ObservationIgnored var displayZooms: [UInt32: Double] = [:]
     var matchesDeviceResolution: Bool
+    /// The Mac keeps moving its focused window onto this device's own display.
+    var followsFocus: Bool
     var externalScreenSize: CGSize?
     /// The last picture of each Mac's screen, by host id.
     var snapshots: [String: CGImage] = [:]
@@ -81,6 +83,7 @@ final class ClientViewModel {
         usesTouchMode = defaults.bool(forKey: MiragePreferences.Key.usesTouchMode)
         zoomsToFill = defaults.bool(forKey: MiragePreferences.Key.zoomsToFill)
         matchesDeviceResolution = defaults.bool(forKey: MiragePreferences.Key.matchesDeviceResolution)
+        followsFocus = defaults.bool(forKey: MiragePreferences.Key.followsFocus)
         splitAxis = defaults.string(forKey: MiragePreferences.Key.splitAxis).flatMap(SplitAxis.init(rawValue:)) ?? .sideBySide
     }
 
@@ -234,6 +237,7 @@ final class ClientViewModel {
         if streamsAudio { connection.send(.setAudio(enabled: true)) }
         requestedVirtualDisplay = false
         if matchesDeviceResolution { requestVirtualDisplay() }
+        if followsFocus { connection.send(.followFocus(deviceDisplayRequest)) }
         updateSubscriptions()
     }
 

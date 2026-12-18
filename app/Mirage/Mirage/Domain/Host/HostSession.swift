@@ -33,6 +33,7 @@ final class HostSession {
     private var audio: AudioCaptureSource?
     private var pingTask: Task<Void, Never>?
     private var pointerTask: Task<Void, Never>?
+    private var followTask: Task<Void, Never>?
     private var displays: [DisplayInfo] = []
     /// Read on the network queue, where input is injected without waiting for the main actor.
     private let acceptsInput = LockedFlag()
@@ -195,7 +196,7 @@ final class HostSession {
         case let .requestKeyframe(channel): streams[channel]?.requestKeyframe()
         case let .input(event): services.input.post(event)
         case let .setAudio(enabled): setAudio(enabled)
-        case .requestVirtualDisplay, .releaseVirtualDisplay, .moveFocusedWindow: handleVirtualDisplay(message)
+        case .requestVirtualDisplay, .releaseVirtualDisplay, .moveFocusedWindow, .followFocus: handleVirtualDisplay(message)
         case let .clipboard(item): services.clipboard.write(item)
         case .ping, .pong: handleTiming(message)
         case .goodbye: tearDown()
@@ -218,7 +219,28 @@ final class HostSession {
                 send(.notice("Couldn't add a display at this device's resolution."))
             }
         case let .moveFocusedWindow(request): moveFocusedWindow(request)
-        default: services.virtualDisplays.releaseAll()
+        case let .followFocus(request): followFocus(request)
+        default:
+            followFocus(nil)
+            services.virtualDisplays.releaseAll()
+        }
+    }
+
+    /// Twice a second is quick enough after ⌘Tab and costs next to nothing while focus stays put.
+    private func followFocus(_ request: VirtualDisplayRequest?) {
+        followTask?.cancel()
+        followTask = nil
+        guard let request else { return }
+        let virtualDisplays = services.virtualDisplays
+        guard virtualDisplays.displayID ?? virtualDisplays.create(for: request, clientName: clientName) != nil else {
+            send(.notice("Couldn't add a display at this device's resolution."))
+            return
+        }
+        followTask = Task {
+            while !Task.isCancelled, let display = virtualDisplays.displayID {
+                FocusedWindow.follow(to: display)
+                try? await Task.sleep(for: .milliseconds(500))
+            }
         }
     }
 
@@ -319,6 +341,7 @@ final class HostSession {
         services.input.releaseAll()
         pingTask?.cancel()
         pointerTask?.cancel()
+        followTask?.cancel()
         streams.values.forEach { $0.stop() }
         streams = [:]
         audio?.stop()

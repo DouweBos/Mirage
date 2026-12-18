@@ -140,6 +140,9 @@ struct StageControls: View {
             Button { client.moveFocusedWindowHere() } label: {
                 Label("Move Window Here", systemImage: "macwindow")
             }
+            Toggle(isOn: Binding(get: { client.followsFocus }, set: client.setFollowsFocus)) {
+                Label("Follow Focused Window", systemImage: "macwindow.on.rectangle")
+            }
         } label: {
             GlassIcon(symbol: "slider.horizontal.3")
         }
