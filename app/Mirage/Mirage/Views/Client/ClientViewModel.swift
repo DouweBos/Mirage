@@ -91,8 +91,12 @@ final class ClientViewModel {
         phase = .connecting(host)
         if !host.isOnline, host.isPaired { connection.wake(host) }
         do {
-            await apply(try await connection.connect(to: host), host: host)
+            let stage = try await connection.connect(to: host)
+            // Cancelled while it was still connecting.
+            guard case .connecting = phase else { return }
+            await apply(stage, host: host)
         } catch {
+            guard case .connecting = phase else { return }
             fail(error)
         }
     }
