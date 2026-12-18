@@ -7,9 +7,13 @@
 import Foundation
 
 public nonisolated enum WireMessage: Codable, Hashable, Sendable {
-    // Client to host
-    /// The client's user typed the code the host shows and it matched the client's own.
+    // Pairing (`PasskeyProof`): each round both commit, then both reveal, the client first.
+    case pairCommit(round: Int, commitment: Data)
+    case pairReveal(round: Int, nonce: Data)
+    /// The client checked every round; both sides now trust each other.
     case pairConfirm
+
+    // Client to host
     case hello(ClientInfo)
     case subscribe(StreamRequest)
     case unsubscribe(channel: UInt8)
@@ -42,13 +46,17 @@ public nonisolated struct ClientInfo: Codable, Hashable, Sendable {
     public var screenScale: Double
     /// 120 on ProMotion screens.
     public var maxFramesPerSecond: Int
+    /// Preferred first; the host picks the first it can encode.
+    public var codecs: [VideoPacket.Codec]
 
-    public init(deviceName: String, screenPixelWidth: Int, screenPixelHeight: Int, screenScale: Double, maxFramesPerSecond: Int) {
+    public init(deviceName: String, screenPixelWidth: Int, screenPixelHeight: Int, screenScale: Double, maxFramesPerSecond: Int,
+                codecs: [VideoPacket.Codec] = [.hevc, .h264]) {
         self.deviceName = deviceName
         self.screenPixelWidth = screenPixelWidth
         self.screenPixelHeight = screenPixelHeight
         self.screenScale = screenScale
         self.maxFramesPerSecond = maxFramesPerSecond
+        self.codecs = codecs
     }
 }
 

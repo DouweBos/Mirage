@@ -24,7 +24,6 @@ struct HandshakeTests {
     @Test func newDevicesNeedTheCodeAndAgreeOnIt() throws {
         let (client, host) = try exchange()
         #expect(client.needsPairing && host.needsPairing)
-        #expect(client.code == host.code)
         #expect(client.peerName == "Studio Mac" && host.peerName == "iPad")
         #expect(client.peerIdentityKey == mac.publicKey && host.peerIdentityKey == iPad.publicKey)
         #expect(client.sessionID == host.sessionID)
@@ -66,7 +65,7 @@ struct HandshakeTests {
         }
     }
 
-    @Test func aManInTheMiddleSeesDifferentCodes() throws {
+    @Test func aManInTheMiddleEndsUpInTwoSessions() throws {
         let attacker = DeviceIdentity()
         // The attacker answers the iPad as the Mac and talks to the real Mac as itself.
         var client = ClientHandshake(identity: iPad, deviceName: "iPad", trustsHostKey: { _ in false })
@@ -81,7 +80,8 @@ struct HandshakeTests {
         let (hostReveal, _) = try fakeClient.receive(hostHelloData: toFakeClient)
         let hostSide = try host.receive(revealData: hostReveal)
 
-        #expect(clientSide.code != hostSide.code)
+        // Pairing proofs bind to the session, so commitments can't be relayed from one to the other.
+        #expect(clientSide.sessionID != hostSide.sessionID)
         // Without the Mac's identity key the attacker can't pass as a paired Mac either.
         #expect(throws: MirageError.handshakeFailed) { try deliver(.pairConfirm, from: clientSide, to: hostSide) }
     }

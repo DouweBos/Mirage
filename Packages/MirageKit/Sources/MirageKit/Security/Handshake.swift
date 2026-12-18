@@ -2,9 +2,7 @@
 // MirageKit
 //
 // Key exchange at the start of every connection. Ephemeral keys give forward secrecy; the identity keys
-// authenticate paired devices. For a first pairing the host shows a code derived from the exchange and the
-// client's user types it: the client commits to its key before seeing the host's, so a man in the middle
-// can't steer both sides to the same code (one guess in a million).
+// authenticate paired devices. Unpaired devices go on to `PasskeyProof` inside the sealed session.
 
 import CryptoKit
 import Foundation
@@ -47,13 +45,11 @@ public nonisolated enum HandshakeMessage: Codable, Hashable, Sendable {
 /// What both sides know once the exchange completes.
 public nonisolated struct HandshakeResult: Sendable {
     public let channel: SecureChannel
-    /// The code the host shows when `needsPairing`; the client compares what its user types against it.
-    public let code: PairingCode
     public let peerIdentityKey: Data
     public let peerName: String
-    /// Either side doesn't trust the other yet, so the user has to confirm the code.
+    /// Either side doesn't trust the other yet, so the user has to enter the Mac's code.
     public let needsPairing: Bool
-    /// Derives keys for this session's other uses, e.g. a resumption token.
+    /// Binds the pairing proof to this session.
     public let sessionID: Data
 
     public var peerFingerprint: String { DeviceIdentity.fingerprint(of: peerIdentityKey) }
@@ -97,7 +93,7 @@ public nonisolated struct ClientHandshake: Sendable {
             transcript: helloData + hostHelloData + revealData
         )
         let result = HandshakeResult(
-            channel: SecureChannel(sendKey: keys.clientToHost, receiveKey: keys.hostToClient), code: keys.code,
+            channel: SecureChannel(sendKey: keys.clientToHost, receiveKey: keys.hostToClient),
             peerIdentityKey: host.identityKey, peerName: host.hostName, needsPairing: !(trustsHost && host.trustsClient),
             sessionID: keys.sessionID
         )
@@ -153,7 +149,7 @@ public nonisolated struct HostHandshake: Sendable {
             transcript: transcript + revealData
         )
         return HandshakeResult(
-            channel: SecureChannel(sendKey: keys.hostToClient, receiveKey: keys.clientToHost), code: keys.code,
+            channel: SecureChannel(sendKey: keys.hostToClient, receiveKey: keys.clientToHost),
             peerIdentityKey: client.identityKey, peerName: client.deviceName, needsPairing: !(trustsClient && reveal.trustsHost),
             sessionID: keys.sessionID
         )
@@ -163,7 +159,6 @@ public nonisolated struct HostHandshake: Sendable {
 nonisolated struct SessionKeys {
     let clientToHost: SymmetricKey
     let hostToClient: SymmetricKey
-    let code: PairingCode
     let sessionID: Data
 
     static func derive(ephemeral: Curve25519.KeyAgreement.PrivateKey, peerEphemeral: Data,
@@ -181,10 +176,8 @@ nonisolated struct SessionKeys {
         func derive(_ info: String, _ count: Int) -> SymmetricKey {
             HKDF<SHA256>.deriveKey(inputKeyMaterial: ikm, salt: salt, info: Data(info.utf8), outputByteCount: count)
         }
-        let codeValue = derive("mirage pairing code", 4).withUnsafeBytes { $0.reduce(UInt32(0)) { $0 << 8 | UInt32($1) } }
         return SessionKeys(
             clientToHost: derive("mirage client to host", 32), hostToClient: derive("mirage host to client", 32),
-            code: PairingCode(value: codeValue % 1_000_000),
             sessionID: derive("mirage session", 16).withUnsafeBytes { Data($0) }
         )
     }
