@@ -74,41 +74,6 @@ struct PairingSheet: View {
     }
 }
 
-/// Six glass cells, in two groups of three as the Mac shows them.
-private struct CodeCells: View {
-    let code: String
-    let isFocused: Bool
-    let hasError: Bool
-
-    var body: some View {
-        GlassGroup(spacing: Theme.Spacing.sm) {
-            HStack(spacing: Theme.Spacing.sm) {
-                ForEach(0 ..< 6, id: \.self) { index in
-                    if index == 3 { Spacer().frame(width: Theme.Spacing.sm) }
-                    cell(index)
-                }
-            }
-        }
-        .accessibilityHidden(true)
-    }
-
-    private func cell(_ index: Int) -> some View {
-        let digits = Array(code)
-        let isCurrent = isFocused && index == min(digits.count, 5)
-        let shape = RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
-        return Text(index < digits.count ? String(digits[index]) : "")
-            .font(.pairingCode)
-            .foregroundStyle(Theme.textPrimary)
-            .frame(width: 48, height: 60)
-            .glass(in: shape)
-            .overlay {
-                shape.strokeBorder(hasError ? Theme.danger : Theme.accent, lineWidth: 2)
-                    .opacity(hasError || isCurrent ? 1 : 0)
-            }
-            .animation(.easeOut(duration: 0.15), value: code)
-    }
-}
-
 /// Side to side a few times, like a password field refusing a password.
 private struct Shake: GeometryEffect {
     var amount: CGFloat

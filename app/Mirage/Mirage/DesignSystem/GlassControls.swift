@@ -10,12 +10,14 @@ struct GlassIcon: View {
     let symbol: String
     var tint: Color?
     var isOn = false
+    var size: CGFloat = 44
+    var color: Color?
 
     var body: some View {
         Image(systemName: symbol)
-            .font(.system(size: 17, weight: .semibold))
-            .foregroundStyle(isOn ? Theme.accent : Theme.textPrimary)
-            .frame(width: 44, height: 44)
+            .font(.system(size: size * 0.39, weight: .semibold))
+            .foregroundStyle(color ?? (isOn ? Theme.accent : Theme.textPrimary))
+            .frame(width: size, height: size)
             .contentShape(Circle())
             .glass(in: Circle(), tint: tint, interactive: true)
     }
@@ -26,10 +28,11 @@ struct GlassIconButton: View {
     let label: String
     var tint: Color?
     var isOn = false
+    var size: CGFloat = 44
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) { GlassIcon(symbol: symbol, tint: tint, isOn: isOn) }
+        Button(action: action) { GlassIcon(symbol: symbol, tint: tint, isOn: isOn, size: size) }
             .buttonStyle(.plain)
             .accessibilityLabel(label)
     }
