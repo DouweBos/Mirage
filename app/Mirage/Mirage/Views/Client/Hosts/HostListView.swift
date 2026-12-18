@@ -1,48 +1,46 @@
-// Views/Client/HostListView.swift
+// Views/Client/Hosts/HostListView.swift
 // Mirage
 
 import MirageKit
 import SwiftUI
 
-/// The Macs running Mirage Host on this network.
+/// The Macs running Mirage Host on this network, as glass cards on a glow.
 struct HostListView: View {
     @Environment(ClientViewModel.self) private var client
     @State private var showsSettings = false
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Theme.Spacing.md) {
-                if let message = client.notice {
-                    Banner(symbol: "info.circle.fill", message: message, onDismiss: client.dismissNotice)
-                }
-                if let message = client.errorMessage {
-                    Banner(symbol: "exclamationmark.triangle.fill", message: message, tone: .negative,
-                           onDismiss: client.dismissError)
-                }
+            VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
                 if client.hosts.isEmpty {
-                    EmptyStateView(systemImage: "desktopcomputer", title: "Looking for your Mac…",
-                                   subtitle: "Open Mirage Host on a Mac on this network.")
-                        .card()
+                    SearchingCard()
                 } else {
-                    VStack(spacing: 0) {
+                    Text("Your Macs")
+                        .font(.sectionLabel)
+                        .foregroundStyle(Theme.textSecondary)
+                        .textCase(.uppercase)
+                        .padding(.leading, Theme.Spacing.xs)
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 220, maximum: 320), spacing: Theme.Spacing.lg, alignment: .top)],
+                              spacing: Theme.Spacing.lg) {
                         ForEach(client.hosts) { host in
-                            HostRow(host: host, wake: { client.wake(host) }, connect: { Task { await client.connect(to: host) } })
+                            HostCard(host: host, wake: { client.wake(host) }, connect: { Task { await client.connect(to: host) } })
                                 .contextMenu {
                                     if host.isPaired {
                                         Button("Forget This Mac", systemImage: "trash", role: .destructive) { client.forget(host) }
                                     }
                                 }
-                            if host.id != client.hosts.last?.id { Divider() }
                         }
                     }
-                    .panel()
                 }
             }
-            .frame(maxWidth: 560)
+            .frame(maxWidth: 1000, alignment: .leading)
             .padding(Theme.Spacing.xl)
             .frame(maxWidth: .infinity)
         }
-        .background(Theme.background)
+        .background(GlowBackdrop())
+        .overlay(alignment: .bottom) { toasts }
+        .animation(.spring(duration: 0.4), value: client.notice)
+        .animation(.spring(duration: 0.4), value: client.errorMessage)
         .navigationTitle("Mirage")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -59,44 +57,94 @@ struct HostListView: View {
             }
         }
     }
+
+    private var isPairing: Bool {
+        if case .pairing = client.phase { return true }
+        return false
+    }
+
+    private var toasts: some View {
+        VStack(spacing: Theme.Spacing.sm) {
+            if let message = client.notice {
+                GlassToast(symbol: "info.circle.fill", message: message, onDismiss: client.dismissNotice)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+            // The pairing sheet shows its own errors.
+            if !isPairing, let message = client.errorMessage {
+                GlassToast(symbol: "exclamationmark.triangle.fill", message: message, tone: .negative, onDismiss: client.dismissError)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .padding(Theme.Spacing.lg)
+    }
 }
 
-private struct HostRow: View {
+private struct HostCard: View {
     let host: HostEndpoint
     let wake: () -> Void
     let connect: () -> Void
 
     var body: some View {
-        HStack(spacing: Theme.Spacing.md) {
-            Button(action: connect) {
-                HStack(spacing: Theme.Spacing.md) {
-                    Image(systemName: "desktopcomputer")
-                        .font(.title2)
-                        .foregroundStyle(host.isOnline ? Theme.accent : Theme.textSecondary)
-                        .frame(width: 36)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(host.name).font(.body.weight(.medium)).foregroundStyle(Theme.textPrimary)
-                        Text(status).font(.caption).foregroundStyle(Theme.textSecondary)
-                    }
+        Button(action: connect) {
+            VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
+                HStack(alignment: .top) {
+                    HostBadge(host: host)
                     Spacer()
-                    Image(systemName: "chevron.right").foregroundStyle(Theme.textSecondary)
+                    if host.isOnline {
+                        Image(systemName: "arrow.up.right")
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(Theme.textSecondary)
+                            .frame(width: 32, height: 32)
+                            .glass(in: Circle())
+                    }
                 }
-                .contentShape(Rectangle())
+                VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                    Text(host.name).font(.cardTitle).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                    HStack(spacing: 6) {
+                        Circle().fill(host.statusColor).frame(width: 7, height: 7)
+                        Text(host.statusDescription).font(.footnote).foregroundStyle(Theme.textSecondary)
+                    }
+                }
+                if !host.isOnline, !host.macAddresses.isEmpty {
+                    Button(action: wake) { Label("Wake", systemImage: "power").frame(maxWidth: .infinity) }
+                        .glassButtonStyle()
+                }
             }
-            .buttonStyle(.plain)
-            if !host.isOnline, !host.macAddresses.isEmpty {
-                Button("Wake", action: wake).buttonStyle(.bordered)
-            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .glassCard(padding: Theme.Spacing.lg)
+            .opacity(host.isOnline ? 1 : 0.8)
+            .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.glass, style: .continuous))
         }
-        .padding(Theme.Spacing.lg)
+        .buttonStyle(.plain)
+        #if os(iOS)
+        .hoverEffect(.lift)
+        #endif
+        .accessibilityLabel("\(host.name), \(host.statusDescription)")
     }
+}
 
-    private var status: String {
-        switch (host.isOnline, host.isPaired) {
-        case (true, true): "Paired"
-        case (true, false): "Not paired yet"
-        case (false, _): "Not on the network · asleep or off"
+/// While no Mac has answered yet.
+private struct SearchingCard: View {
+    var body: some View {
+        VStack(spacing: Theme.Spacing.md) {
+            Image(systemName: "dot.radiowaves.left.and.right")
+                .font(.system(size: 34, weight: .medium))
+                .foregroundStyle(Theme.accent)
+                .symbolEffect(.variableColor.iterative.reversing)
+                .frame(width: 84, height: 84)
+                .glass(in: Circle())
+                .padding(.bottom, Theme.Spacing.sm)
+            Text("Looking for your Mac…").font(.cardTitle).foregroundStyle(Theme.textPrimary)
+            Text("Open Mirage Host on a Mac on this network.")
+                .font(.subheadline)
+                .foregroundStyle(Theme.textSecondary)
+                .multilineTextAlignment(.center)
         }
+        .padding(Theme.Spacing.xl)
+        .frame(maxWidth: 420)
+        .glassCard()
+        .frame(maxWidth: .infinity)
+        .padding(.top, 60)
     }
 }
 

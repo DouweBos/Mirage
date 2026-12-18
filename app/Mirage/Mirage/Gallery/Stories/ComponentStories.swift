@@ -11,13 +11,37 @@ enum ComponentStories {
     static var all: [GalleryStory] {
         [
             GalleryStory("design/theme", screen: false) { ThemeSheet() },
-            GalleryStory("components/banners", screen: false) {
+            GalleryStory("components/toasts", screen: false) {
                 VStack(spacing: Theme.Spacing.md) {
-                    Banner(symbol: "exclamationmark.triangle.fill", message: "Couldn't reach Studio Mac.", tone: .negative,
-                           actionTitle: "Retry", action: {})
-                    Banner(symbol: "info.circle.fill", message: "The Mac went to sleep.", onDismiss: {})
-                    Banner(symbol: "checkmark.circle.fill", message: "Paired with Studio Mac.", tone: .positive, onDismiss: {})
+                    GlassToast(symbol: "exclamationmark.triangle.fill", message: "Couldn't reach Studio Mac.", tone: .negative,
+                               onDismiss: {})
+                    GlassToast(symbol: "info.circle.fill", message: "Sent a wake-up to MacBook Pro.", onDismiss: {})
+                    GlassToast(symbol: "checkmark.circle.fill", message: "Paired with Studio Mac.", tone: .positive)
                 }
+                .padding(Theme.Spacing.lg)
+                .background(GlowBackdrop())
+            },
+            GalleryStory("components/glass-controls", screen: false) {
+                GlassGroup {
+                    HStack(spacing: Theme.Spacing.sm) {
+                        GlassIconButton(symbol: "square.grid.2x2", label: "All displays", isOn: true) {}
+                        GlassIconButton(symbol: "keyboard", label: "Keyboard") {}
+                        GlassIconButton(symbol: "slider.horizontal.3", label: "Options") {}
+                        GlassIconButton(symbol: "xmark", label: "Disconnect", tint: Theme.danger.opacity(0.55)) {}
+                    }
+                }
+                .padding(Theme.Spacing.xl)
+                .frame(maxWidth: .infinity)
+                .background(GlowBackdrop())
+            },
+            GalleryStory("components/host-badges", screen: false) {
+                HStack(spacing: Theme.Spacing.xl) {
+                    ForEach(MockData.hosts) { HostBadge(host: $0) }
+                    HostBadge(host: HostEndpoint(id: "off", name: "Mac mini", isPaired: true, macAddresses: ["aa:bb"]))
+                }
+                .padding(Theme.Spacing.xl)
+                .frame(maxWidth: .infinity)
+                .background(GlowBackdrop())
             },
             GalleryStory("components/display-rows", screen: false) {
                 VStack(spacing: 0) {
@@ -28,14 +52,13 @@ enum ComponentStories {
                 }
                 .card()
             },
-            GalleryStory("components/empty-state", screen: false) {
-                EmptyStateView(systemImage: "desktopcomputer", title: "Looking for your Mac…",
-                               subtitle: "Open Mirage Host on a Mac on this network.", actionTitle: "Try Again", action: {})
-                    .card()
-            },
             GalleryStory("components/display-placeholder", screen: false) {
                 DisplayPlaceholder(display: MockData.displays[0], isWaiting: true)
                     .frame(height: 240)
+                    .padding(Theme.Spacing.lg)
+                    .frame(maxWidth: .infinity)
+                    .background(GlowBackdrop())
+                    .environment(\.colorScheme, .dark)
             }
         ]
     }

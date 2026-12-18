@@ -51,14 +51,17 @@ struct ExternalDisplayView: View {
 
     var body: some View {
         ZStack {
-            Theme.background.ignoresSafeArea()
+            GlowBackdrop()
             if let id = client.externalDisplayID, let display = client.displays.first(where: { $0.id == id }) {
                 StreamSurface(display: display, role: .external)
             } else {
                 EmptyStateView(systemImage: "display.2", title: "Mirage",
                                subtitle: "Connect to a Mac on the iPad to show one of its displays here.")
+                    .frame(maxWidth: 420)
+                    .glassCard(padding: Theme.Spacing.xl)
             }
         }
+        .environment(\.colorScheme, .dark)
     }
 }
 #endif

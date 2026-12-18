@@ -64,7 +64,7 @@ End to end on this Mac: launch the host with `-MirageTestPattern YES -MirageDryR
 
 `scripts/gallery.sh [filter] [--device ipad|iphone|both|"<device type>"] [--theme dark|light] [--no-build] [--browse]` renders the client's stories (`app/Mirage/Mirage/Gallery/Stories/`) to PNGs, dark and light, on a simulator of its own per checkout (default iPad Pro 11-inch (M5)), and prints one path per line; `--browse` leaves the gallery up as a tappable list. Read the PNGs to review a design: compiling is not a design review.
 
-- Every screen state and component has a story: the host list, pairing, connecting and reconnecting, the stage (one display, all displays, notice, waiting for video), the external display, Settings, and `design/theme` (every token and type style).
+- Every screen state and component has a story: the host list, pairing, connecting and reconnecting, the stage (one display, immersive, all displays, notice, waiting for video), the external display, Settings, and `design/theme` (every token and type style).
 - Stories run on the mocks and drive the real `ClientViewModel` into a state through its functions (`configure` sets the mocks, `setup` acts); no state is faked in the views. Streams show a still Mac desktop (`GalleryDesktop`) instead of video.
 - A UI change adds or updates its story and runs `scripts/gallery.sh <id> --device both` before it's done, looking at both themes.
 - Landscape stories rotate on iPhone; windowed iPadOS refuses programmatic rotation, so on iPad they render in a landscape-sized window of their own.

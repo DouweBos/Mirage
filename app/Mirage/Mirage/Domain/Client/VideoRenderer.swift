@@ -90,7 +90,7 @@ nonisolated final class VideoRenderer: @unchecked Sendable {
     }
     #endif
 
-    private static func format(for packet: VideoPacket) -> CMVideoFormatDescription? {
+    static func format(for packet: VideoPacket) -> CMVideoFormatDescription? {
         guard !packet.parameterSets.isEmpty else { return nil }
         let pointers = packet.parameterSets.map { set -> UnsafeMutablePointer<UInt8> in
             let pointer = UnsafeMutablePointer<UInt8>.allocate(capacity: set.count)
@@ -117,7 +117,7 @@ nonisolated final class VideoRenderer: @unchecked Sendable {
         return status == noErr ? format : nil
     }
 
-    private static func sampleBuffer(_ data: Data, format: CMVideoFormatDescription) -> CMSampleBuffer? {
+    static func sampleBuffer(_ data: Data, format: CMVideoFormatDescription) -> CMSampleBuffer? {
         var block: CMBlockBuffer?
         guard CMBlockBufferCreateWithMemoryBlock(allocator: nil, memoryBlock: nil, blockLength: data.count, blockAllocator: nil,
                                                  customBlockSource: nil, offsetToData: 0, dataLength: data.count,
@@ -138,51 +138,5 @@ nonisolated final class VideoRenderer: @unchecked Sendable {
                                  Unmanaged.passUnretained(kCFBooleanTrue).toOpaque())
         }
         return sample
-    }
-}
-
-/// Sends each channel's packets to the renderer showing it; packets for channels nobody shows are dropped.
-nonisolated final class VideoRouter: @unchecked Sendable {
-    private let lock = NSLock()
-    private struct WeakRenderer { weak var renderer: VideoRenderer? }
-    /// Weak, so a view that went away without detaching doesn't keep its layer alive.
-    private var renderers: [UInt8: WeakRenderer] = [:]
-    private var keyframeRequester: (@Sendable (UInt8) -> Void)?
-
-    func setKeyframeRequester(_ requester: (@Sendable (UInt8) -> Void)?) {
-        lock.withLock { keyframeRequester = requester }
-    }
-
-    func attach(_ renderer: VideoRenderer, to channel: UInt8) {
-        let requester = lock.withLock {
-            renderers = renderers.filter { $0.value.renderer != nil && $0.value.renderer !== renderer }
-            renderers[channel] = WeakRenderer(renderer: renderer)
-            return keyframeRequester
-        }
-        renderer.reset()
-        renderer.requestKeyframe = { [weak self] in self?.requestKeyframe(channel) }
-        // A view that appears mid-stream needs a keyframe to start from.
-        requester?(channel)
-    }
-
-    func detach(_ renderer: VideoRenderer) {
-        lock.withLock { renderers = renderers.filter { $0.value.renderer !== renderer } }
-    }
-
-    func deliver(_ packet: VideoPacket) {
-        let renderer = lock.withLock { renderers[packet.channel]?.renderer }
-        renderer?.enqueue(packet)
-    }
-
-    #if DEBUG
-    @MainActor func showStill(_ image: CGImage, on channel: UInt8) {
-        let renderer = lock.withLock { renderers[channel]?.renderer }
-        renderer?.showStill(image)
-    }
-    #endif
-
-    private func requestKeyframe(_ channel: UInt8) {
-        let requester = lock.withLock { keyframeRequester }
-        requester?(channel)
     }
 }

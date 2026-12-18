@@ -41,12 +41,12 @@ struct DisplayPlaceholder: View {
     var isWaiting = false
 
     var body: some View {
-        RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous)
-            .fill(Theme.surface)
-            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous).strokeBorder(Theme.border))
+        Color.clear
+            .glass(in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
             .overlay {
-                VStack(spacing: Theme.Spacing.xs) {
-                    if isWaiting { ProgressView().padding(.bottom, Theme.Spacing.xs) }
+                VStack(spacing: Theme.Spacing.sm) {
+                    if isWaiting { ProgressView().controlSize(.large).padding(.bottom, Theme.Spacing.xs) }
+                    Image(systemName: display.symbolName).font(.system(size: 28)).foregroundStyle(Theme.textSecondary)
                     Text(display.name).font(.cardTitle).foregroundStyle(Theme.textPrimary)
                     Text("\(display.resolutionDescription) · \(display.refreshRate) Hz")
                         .font(.monoCaption)

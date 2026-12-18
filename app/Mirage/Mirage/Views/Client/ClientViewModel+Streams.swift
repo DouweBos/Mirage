@@ -44,6 +44,14 @@ extension ClientViewModel {
         router.detach(renderer)
     }
 
+    func attachAmbient(_ sampler: AmbientSampler, to channel: UInt8) {
+        router.attach(sampler, to: channel)
+    }
+
+    func detachAmbient(_ sampler: AmbientSampler) {
+        router.detach(sampler)
+    }
+
     func sendInput(_ event: InputEvent) {
         guard isConnected else { return }
         connection.send(.input(event))

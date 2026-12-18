@@ -1,4 +1,4 @@
-// Views/Client/PairingSheet.swift
+// Views/Client/Hosts/PairingSheet.swift
 // Mirage
 
 import MirageKit
@@ -13,31 +13,32 @@ struct PairingSheet: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: Theme.Spacing.lg) {
-                Image(systemName: "lock.shield")
-                    .font(.system(size: 40))
-                    .foregroundStyle(Theme.accent)
-                Text("Enter the code \(host.name) shows in Mirage Host's menu or notification.")
-                    .multilineTextAlignment(.center)
-                    .foregroundStyle(Theme.textSecondary)
-                TextField("123 456", text: $code)
-                    .font(.pairingCode)
-                    .multilineTextAlignment(.center)
-                    .focused($isFocused)
-                #if os(iOS)
-                    .keyboardType(.numberPad)
-                #endif
-                    .onSubmit(submit)
-                if let message = client.errorMessage {
-                    Text(message).font(.callout).foregroundStyle(Theme.danger)
+            VStack(spacing: Theme.Spacing.xl) {
+                HostBadge(host: host, size: 76)
+                VStack(spacing: Theme.Spacing.sm) {
+                    Text("Pair with \(host.name)").font(.pageTitle).foregroundStyle(Theme.textPrimary)
+                    Text("Enter the code it shows in Mirage Host's menu or notification.")
+                        .font(.subheadline)
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(Theme.textSecondary)
                 }
-                Button("Pair", action: submit)
-                    .buttonStyle(.borderedProminent)
+                CodeCells(code: code, isFocused: isFocused, hasError: client.errorMessage != nil)
+                    .background { codeField }
+                    .onTapGesture { isFocused = true }
+                if let message = client.errorMessage {
+                    Label(message, systemImage: "exclamationmark.triangle.fill")
+                        .font(.callout)
+                        .foregroundStyle(Theme.danger)
+                        .multilineTextAlignment(.center)
+                }
+                Button(action: submit) { Text("Pair").font(.headline).frame(maxWidth: 220).padding(.vertical, 4) }
+                    .glassButtonStyle(prominent: true)
                     .disabled(PairingCode(code) == nil)
             }
             .padding(Theme.Spacing.xl)
-            .frame(maxWidth: 420)
-            .navigationTitle("Pair with \(host.name)")
+            .frame(maxWidth: 460)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(GlowBackdrop())
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: client.cancelPairing) }
             }
@@ -45,8 +46,57 @@ struct PairingSheet: View {
         }
     }
 
+    /// Takes the typing behind the cells, so the cells can draw the digits their own way.
+    private var codeField: some View {
+        TextField("", text: Binding(get: { code }, set: { code = String($0.filter(\.isNumber).prefix(6)) }))
+            .focused($isFocused)
+        #if os(iOS)
+            .keyboardType(.numberPad)
+            .textContentType(.oneTimeCode)
+        #endif
+            .onSubmit(submit)
+            .opacity(0.02)
+            .accessibilityLabel("Pairing code")
+    }
+
     private func submit() {
+        guard PairingCode(code) != nil else { return }
         Task { await client.submitPairingCode(code) }
+    }
+}
+
+/// Six glass cells, in two groups of three as the Mac shows them.
+private struct CodeCells: View {
+    let code: String
+    let isFocused: Bool
+    let hasError: Bool
+
+    var body: some View {
+        GlassGroup(spacing: Theme.Spacing.sm) {
+            HStack(spacing: Theme.Spacing.sm) {
+                ForEach(0 ..< 6, id: \.self) { index in
+                    if index == 3 { Spacer().frame(width: Theme.Spacing.sm) }
+                    cell(index)
+                }
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func cell(_ index: Int) -> some View {
+        let digits = Array(code)
+        let isCurrent = isFocused && index == min(digits.count, 5)
+        let shape = RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
+        return Text(index < digits.count ? String(digits[index]) : "")
+            .font(.pairingCode)
+            .foregroundStyle(Theme.textPrimary)
+            .frame(width: 48, height: 60)
+            .glass(in: shape)
+            .overlay {
+                shape.strokeBorder(hasError ? Theme.danger : Theme.accent, lineWidth: 2)
+                    .opacity(hasError || isCurrent ? 1 : 0)
+            }
+            .animation(.easeOut(duration: 0.15), value: code)
     }
 }
 

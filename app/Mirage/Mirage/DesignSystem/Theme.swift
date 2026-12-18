@@ -29,6 +29,8 @@ enum Theme {
         static let tile: CGFloat = 6
         static let pill: CGFloat = 20
         static let row: CGFloat = 10
+        /// Floating glass cards and panels.
+        static let glass: CGFloat = 26
     }
 
     enum Spacing {

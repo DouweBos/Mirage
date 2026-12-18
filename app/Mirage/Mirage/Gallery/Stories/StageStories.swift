@@ -44,6 +44,9 @@ enum StageStories {
             GalleryStory("stage/display", orientation: .landscape, configure: { $0.pairAll() }, setup: { await $0.connectFirst() }) {
                 ClientRootView()
             },
+            GalleryStory("stage/immersive", orientation: .landscape, configure: { $0.pairAll() }, setup: { await $0.connectFirst() }) {
+                DisplayStageView(host: MockData.hosts[0], startsImmersive: true)
+            },
             GalleryStory("stage/display-portrait", configure: { $0.pairAll() }, setup: { await $0.connectFirst() }) {
                 ClientRootView()
             },
