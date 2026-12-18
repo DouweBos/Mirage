@@ -12,14 +12,22 @@ struct ScreenArt: View {
     var cornerRadius: CGFloat = Theme.Radius.card
     /// Dims the screen and drops the placeholder's symbol, to make room for a spinner on top.
     var isBusy = false
+    /// Takes the screen's own shape, so an ultrawide isn't cropped; a grid tile keeps 16:10 and letterboxes instead.
+    var followsScreenShape = true
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         ZStack {
             if let image {
-                Image(decorative: image, scale: 1)
-                    .resizable()
-                    .aspectRatio(contentMode: .fill)
+                if followsScreenShape {
+                    Image(decorative: image, scale: 1).resizable()
+                } else {
+                    // In an overlay, so the blurred fill can't widen the tile past its column.
+                    Color.clear.overlay {
+                        Image(decorative: image, scale: 1).resizable().aspectRatio(contentMode: .fill).blur(radius: 24)
+                    }
+                    Image(decorative: image, scale: 1).resizable().aspectRatio(contentMode: .fit)
+                }
             } else {
                 LinearGradient(colors: [Theme.glowPrimary, Theme.glowSecondary, Theme.glowTertiary],
                                startPoint: .topLeading, endPoint: .bottomTrailing)
@@ -31,7 +39,7 @@ struct ScreenArt: View {
             }
             if isBusy { Theme.background.opacity(0.25) }
         }
-        .aspectRatio(16 / 10, contentMode: .fit)
+        .aspectRatio(aspectRatio, contentMode: .fit)
         .saturation(host.isOnline ? 1 : (image == nil ? 0.4 : 0))
         .brightness(host.isOnline ? 0 : -0.15)
         .clipShape(shape)
@@ -47,6 +55,12 @@ struct ScreenArt: View {
             }
         }
         .accessibilityHidden(true)
+    }
+
+    private var aspectRatio: CGFloat {
+        guard followsScreenShape, let image, image.height > 0 else { return 16 / 10 }
+        // From a 4:3 display to a 32:9 super-ultrawide; anything beyond is likely a bad frame.
+        return min(max(CGFloat(image.width) / CGFloat(image.height), 4 / 3), 32 / 9)
     }
 }
 

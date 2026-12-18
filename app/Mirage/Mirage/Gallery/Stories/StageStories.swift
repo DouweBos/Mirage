@@ -45,6 +45,12 @@ enum StageStories {
             GalleryStory("stage/display", orientation: .landscape, configure: { $0.pairAll() }, setup: { await $0.connectFirst() }) {
                 ClientRootView()
             },
+            GalleryStory("stage/ultrawide", orientation: .landscape, configure: { stage in
+                stage.pairAll()
+                stage.connection.displays = [MockData.ultrawide, MockData.displays[1]]
+            }, setup: { await $0.connectFirst() }) {
+                ClientRootView()
+            },
             GalleryStory("stage/immersive", orientation: .landscape, configure: { $0.pairAll() }, setup: { await $0.connectFirst() }) {
                 DisplayStageView(host: MockData.hosts[0], startsImmersive: true)
             },

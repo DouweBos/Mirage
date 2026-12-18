@@ -16,15 +16,18 @@ struct AmbientBackdrop: View {
     var body: some View {
         ZStack {
             GlowBackdrop(isAnimated: false)
-            if let picture {
-                Image(decorative: picture, scale: 1)
-                    .resizable()
-                    .aspectRatio(contentMode: .fill)
-                    .scaleEffect(1.3)
-                    .blur(radius: 60)
-                    .saturation(1.25)
-                    .opacity(0.9)
-                    .transition(.opacity)
+            // Filling inside an overlay keeps a wide display's glow from widening the stage with it.
+            Color.clear.overlay {
+                if let picture {
+                    Image(decorative: picture, scale: 1)
+                        .resizable()
+                        .aspectRatio(contentMode: .fill)
+                        .scaleEffect(1.3)
+                        .blur(radius: 60)
+                        .saturation(1.25)
+                        .opacity(0.9)
+                        .transition(.opacity)
+                }
             }
             // Keeps glass and its labels legible over a bright desktop.
             Theme.background.opacity(0.3)

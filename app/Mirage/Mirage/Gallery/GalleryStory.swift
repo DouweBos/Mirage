@@ -88,9 +88,9 @@ final class GalleryStage {
     // Shortcuts for stories.
 
     /// Gives these Macs a last-seen screen, each with its own wallpaper.
-    func giveSnapshots(_ ids: [String]) {
+    func giveSnapshots(_ ids: [String], width: Int = 1600, height: Int = 1000) {
         for (index, id) in ids.enumerated() {
-            let display = DisplayInfo(id: UInt32(index + 1), name: "Finder", pixelWidth: 1600, pixelHeight: 1000)
+            let display = DisplayInfo(id: UInt32(index + 1), name: "Finder", pixelWidth: width, pixelHeight: height)
             snapshots.images[id] = GalleryDesktop.image(for: display)
         }
     }

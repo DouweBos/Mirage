@@ -27,6 +27,12 @@ enum HostListStories {
             GalleryStory("hosts/list", configure: mixed, setup: { await $0.client.start() }) {
                 ClientRootView()
             },
+            GalleryStory("hosts/ultrawide", configure: { stage in
+                mixed(stage)
+                stage.giveSnapshots(MockData.hosts.map(\.id), width: 3440, height: 1440)
+            }, setup: { await $0.client.start() }) {
+                ClientRootView()
+            },
             GalleryStory("hosts/first-run", configure: { $0.browser.hosts = [MockData.hosts[1]] }, setup: { await $0.client.start() }) {
                 ClientRootView()
             },

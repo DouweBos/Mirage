@@ -15,6 +15,9 @@ enum MockData {
         DisplayInfo(id: 2, name: "Studio Display", pixelWidth: 5120, pixelHeight: 2880)
     ]
 
+    /// A 21:9 monitor, much wider than any iPad or iPhone in landscape.
+    static let ultrawide = DisplayInfo(id: 3, name: "LG UltraWide", pixelWidth: 3440, pixelHeight: 1440, refreshRate: 160, isMain: true)
+
     static let hosts = [
         HostEndpoint(id: "a1b2c3d4e5f60718", name: "Studio Mac", serviceName: "Studio Mac", kind: .desktop),
         HostEndpoint(id: "0918f7e6d5c4b3a2", name: "MacBook Pro", serviceName: "MacBook Pro", kind: .laptop)

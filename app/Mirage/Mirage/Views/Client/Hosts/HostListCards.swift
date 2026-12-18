@@ -66,7 +66,7 @@ struct HostTile: View {
     var body: some View {
         Button(action: connect) {
             VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-                ScreenArt(host: host, image: snapshot, cornerRadius: 16)
+                ScreenArt(host: host, image: snapshot, cornerRadius: 16, followsScreenShape: false)
                     .hero(host.screenHeroID)
                 VStack(alignment: .leading, spacing: 2) {
                     Label(host.name, systemImage: host.symbolName)
