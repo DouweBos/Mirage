@@ -137,6 +137,9 @@ struct StageControls: View {
             Toggle(isOn: Binding(get: { client.matchesDeviceResolution }, set: client.setMatchesDeviceResolution)) {
                 Label("Extra Display at This Resolution", systemImage: "rectangle.on.rectangle")
             }
+            Button { client.moveFocusedWindowHere() } label: {
+                Label("Move Window Here", systemImage: "macwindow")
+            }
         } label: {
             GlassIcon(symbol: "slider.horizontal.3")
         }

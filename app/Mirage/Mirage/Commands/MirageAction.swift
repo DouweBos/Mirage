@@ -15,6 +15,7 @@ enum MirageAction: String, CaseIterable {
     case toggleAllDisplays
     case toggleSplit
     case toggleZoomToFill
+    case moveWindowHere
     /// The host disconnects its client; the client disconnects from its Mac.
     case disconnect
 }

@@ -30,6 +30,9 @@ struct MirageCommands: Commands {
             Button(client.zoomsToFill ? "Zoom to Fit" : "Zoom to Fill") { Task { await client.handle(.toggleZoomToFill) } }
                 .keyboardShortcut("f", modifiers: [.control, .option])
                 .disabled(!client.isConnected)
+            Button("Move Window Here") { Task { await client.handle(.moveWindowHere) } }
+                .keyboardShortcut("w", modifiers: [.control, .option])
+                .disabled(!client.isConnected)
             Divider()
             Button("Disconnect") { Task { await client.handle(.disconnect) } }
                 .keyboardShortcut("d", modifiers: [.control, .option])

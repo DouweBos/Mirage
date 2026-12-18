@@ -12,6 +12,8 @@ final class VirtualDisplayManager {
     static let vendorID: UInt32 = 0x4D49 // "MI"
     private var display: CGVirtualDisplay?
 
+    var displayID: CGDirectDisplayID? { display?.displayID }
+
     static func isVirtual(_ id: CGDirectDisplayID) -> Bool {
         CGDisplayVendorNumber(id) == vendorID
     }

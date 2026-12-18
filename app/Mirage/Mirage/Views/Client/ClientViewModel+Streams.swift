@@ -112,11 +112,25 @@ extension ClientViewModel {
     }
 
     func requestVirtualDisplay() {
-        let profile = DeviceProfile.current()
         requestedVirtualDisplay = true
-        connection.send(.requestVirtualDisplay(VirtualDisplayRequest(
-            pixelWidth: profile.screenPixelWidth, pixelHeight: profile.screenPixelHeight, scale: profile.screenScale,
-            refreshRate: min(profile.maxFramesPerSecond, 120))))
+        connection.send(.requestVirtualDisplay(deviceDisplayRequest))
+    }
+
+    /// Brings the Mac's focused window onto this device's own display, sized to fill it, and shows that display.
+    func moveFocusedWindowHere() {
+        guard isConnected else { return }
+        matchesDeviceResolution = true
+        defaults.set(true, forKey: MiragePreferences.Key.matchesDeviceResolution)
+        requestedVirtualDisplay = true
+        connection.send(.moveFocusedWindow(deviceDisplayRequest))
+        // A display made for this has the stage switch to it once it appears.
+        if let own = displays.first(where: \.isVirtual) { pickDisplay(own.id) }
+    }
+
+    private var deviceDisplayRequest: VirtualDisplayRequest {
+        let profile = DeviceProfile.current()
+        return VirtualDisplayRequest(pixelWidth: profile.screenPixelWidth, pixelHeight: profile.screenPixelHeight,
+                                     scale: profile.screenScale, refreshRate: min(profile.maxFramesPerSecond, 120))
     }
 
     func displaysChanged(_ list: [DisplayInfo]) {

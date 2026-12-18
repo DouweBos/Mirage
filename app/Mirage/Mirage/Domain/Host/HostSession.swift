@@ -195,7 +195,7 @@ final class HostSession {
         case let .requestKeyframe(channel): streams[channel]?.requestKeyframe()
         case let .input(event): services.input.post(event)
         case let .setAudio(enabled): setAudio(enabled)
-        case .requestVirtualDisplay, .releaseVirtualDisplay: handleVirtualDisplay(message)
+        case .requestVirtualDisplay, .releaseVirtualDisplay, .moveFocusedWindow: handleVirtualDisplay(message)
         case let .clipboard(item): services.clipboard.write(item)
         case .ping, .pong: handleTiming(message)
         case .goodbye: tearDown()
@@ -212,12 +212,38 @@ final class HostSession {
     }
 
     private func handleVirtualDisplay(_ message: WireMessage) {
-        if case let .requestVirtualDisplay(request) = message {
+        switch message {
+        case let .requestVirtualDisplay(request):
             if services.virtualDisplays.create(for: request, clientName: clientName) == nil {
                 send(.notice("Couldn't add a display at this device's resolution."))
             }
-        } else {
-            services.virtualDisplays.releaseAll()
+        case let .moveFocusedWindow(request): moveFocusedWindow(request)
+        default: services.virtualDisplays.releaseAll()
+        }
+    }
+
+    /// The client's display is made if missing; a new one takes a moment to appear as a screen the window can go to.
+    private func moveFocusedWindow(_ request: VirtualDisplayRequest) {
+        let virtualDisplays = services.virtualDisplays
+        guard let display = virtualDisplays.displayID ?? virtualDisplays.create(for: request, clientName: clientName) else {
+            send(.notice("Couldn't add a display at this device's resolution."))
+            return
+        }
+        Task { [weak self] in
+            for attempt in 0..<10 {
+                do {
+                    try FocusedWindow.move(to: display)
+                    return
+                } catch FocusedWindow.MoveError.displayNotReady where attempt < 9 {
+                    try? await Task.sleep(for: .milliseconds(200))
+                } catch FocusedWindow.MoveError.noWindow {
+                    self?.send(.notice("No window is focused on the Mac."))
+                    return
+                } catch {
+                    self?.send(.notice("Couldn't move the window. Mirage Host needs Accessibility access to move windows."))
+                    return
+                }
+            }
         }
     }
 

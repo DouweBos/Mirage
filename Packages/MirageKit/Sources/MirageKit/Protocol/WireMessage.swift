@@ -22,6 +22,8 @@ public nonisolated enum WireMessage: Codable, Hashable, Sendable {
     case setAudio(enabled: Bool)
     case requestVirtualDisplay(VirtualDisplayRequest)
     case releaseVirtualDisplay
+    /// Moves the Mac's focused window onto the client's own display (made for the request if missing), filling it.
+    case moveFocusedWindow(VirtualDisplayRequest)
 
     // Host to client
     case welcome(HostInfo)

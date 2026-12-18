@@ -192,6 +192,7 @@ final class ClientViewModel {
         case .toggleAllDisplays: toggleAllDisplays()
         case .toggleSplit: toggleSplit()
         case .toggleZoomToFill: setZoomsToFill(!zoomsToFill)
+        case .moveWindowHere: moveFocusedWindowHere()
         case .disconnect: disconnect()
         case .cancelPairing: cancelPairing()
         }
