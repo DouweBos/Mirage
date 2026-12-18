@@ -52,6 +52,20 @@ enum ComponentStories {
                 }
                 .card()
             },
+            GalleryStory("components/key-bar", screen: false) {
+                VStack(spacing: Theme.Spacing.md) {
+                    KeyBar(state: KeyBarState()) { _ in }
+                    KeyBar(state: {
+                        let state = KeyBarState()
+                        state.latched = [.control, .command]
+                        return state
+                    }()) { _ in }
+                }
+                .frame(maxWidth: 430)
+                .padding(Theme.Spacing.lg)
+                .frame(maxWidth: .infinity)
+                .background(Theme.background)
+            },
             GalleryStory("components/display-placeholder", screen: false) {
                 DisplayPlaceholder(display: MockData.displays[0], isWaiting: true)
                     .frame(height: 240)

@@ -7,6 +7,7 @@
 #if os(iOS)
 import AVFoundation
 import MirageKit
+import SwiftUI
 import UIKit
 
 struct PinchStart {
@@ -74,7 +75,9 @@ final class StreamView: UIView, UIKeyInput {
     var lastPanTranslation = CGPoint.zero
     var lastScrollTranslation = CGPoint.zero
     private var heldKeys: Set<UInt16> = []
-    private var showsSoftKeyboard = false
+    private(set) var showsSoftKeyboard = false
+    let keyBar = KeyBarState()
+    var keyBarController: UIHostingController<KeyBar>?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -256,17 +259,23 @@ final class StreamView: UIView, UIKeyInput {
     var hasText: Bool { true }
 
     func insertText(_ text: String) {
-        if text == "\n" {
-            send(.key(keyCode: 0x24, isDown: true, modifiers: []))
-            send(.key(keyCode: 0x24, isDown: false, modifiers: []))
-        } else {
-            send(.text(text))
+        let modifiers = keyBar.take()
+        if text == "\n" { return tap(0x24, modifiers) }
+        guard !modifiers.isEmpty else { return send(.text(text)) }
+        // With a modifier latched on the key bar, characters go as the keys that type them, as in ⌃C.
+        for character in text {
+            guard let key = MacKeyCode.forCharacter(character) else { send(.text(String(character))); continue }
+            tap(key.keyCode, key.shift ? modifiers.union(.shift) : modifiers)
         }
     }
 
     func deleteBackward() {
-        send(.key(keyCode: 0x33, isDown: true, modifiers: []))
-        send(.key(keyCode: 0x33, isDown: false, modifiers: []))
+        tap(0x33, keyBar.take())
+    }
+
+    func tap(_ keyCode: UInt16, _ modifiers: InputEvent.Modifiers) {
+        send(.key(keyCode: keyCode, isDown: true, modifiers: modifiers))
+        send(.key(keyCode: keyCode, isDown: false, modifiers: modifiers))
     }
 
     var autocorrectionType: UITextAutocorrectionType = .no

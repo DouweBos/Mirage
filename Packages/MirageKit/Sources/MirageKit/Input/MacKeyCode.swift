@@ -26,6 +26,30 @@ public nonisolated enum MacKeyCode {
         return others[usage]
     }
 
+    /// The key that types a character on a US Mac keyboard, and whether it needs shift; nil for anything else.
+    /// Lets a modifier held on screen combine with what the on-screen keyboard types, as in ⌃C.
+    public static func forCharacter(_ character: Character) -> (keyCode: UInt16, shift: Bool)? {
+        let text = String(character)
+        if let code = unshifted[text.lowercased()] { return (code, text != text.lowercased()) }
+        if let base = shifted[text], let code = unshifted[base] { return (code, true) }
+        return nil
+    }
+
+    private static let unshifted: [String: UInt16] = {
+        var keys: [String: UInt16] = [
+            "1": 0x12, "2": 0x13, "3": 0x14, "4": 0x15, "5": 0x17, "6": 0x16, "7": 0x1A, "8": 0x1C, "9": 0x19, "0": 0x1D,
+            "-": 0x1B, "=": 0x18, "[": 0x21, "]": 0x1E, "\\": 0x2A, ";": 0x29, "'": 0x27, "`": 0x32, ",": 0x2B, ".": 0x2F,
+            "/": 0x2C, " ": space, "\t": tab, "\n": 0x24,
+        ]
+        for (offset, letter) in "abcdefghijklmnopqrstuvwxyz".enumerated() { keys[String(letter)] = letters[0x04 + offset] }
+        return keys
+    }()
+
+    private static let shifted: [String: String] = [
+        "!": "1", "@": "2", "#": "3", "$": "4", "%": "5", "^": "6", "&": "7", "*": "8", "(": "9", ")": "0",
+        "_": "-", "+": "=", "{": "[", "}": "]", "|": "\\", ":": ";", "\"": "'", "~": "`", "<": ",", ">": ".", "?": "/",
+    ]
+
     /// Which modifier a Mac key code is, for keeping the host's modifier state in step.
     public static func modifier(for keyCode: UInt16) -> InputEvent.Modifiers? {
         switch keyCode {

@@ -85,4 +85,12 @@ struct MacKeyCodeTests {
         #expect(MacKeyCode.modifier(for: MacKeyCode.option) == .option)
         #expect(MacKeyCode.modifier(for: 0x00) == nil)
     }
+
+    @Test func typesCharactersOnAUSKeyboard() {
+        #expect(MacKeyCode.forCharacter("c")! == (0x08, false))
+        #expect(MacKeyCode.forCharacter("C")! == (0x08, true))
+        #expect(MacKeyCode.forCharacter("{")! == (0x21, true))
+        #expect(MacKeyCode.forCharacter("1")! == (0x12, false))
+        #expect(MacKeyCode.forCharacter("é") == nil)
+    }
 }
