@@ -23,6 +23,7 @@ enum MiragePreferences {
         static let hidesMacScreen = "hidesMacScreen"
         static let splitAxis = "splitAxis"
         static let zoomsToFill = "zoomsToFill"
+        static let showsStats = "showsStats"
     }
 
     /// Whether Sparkle offers beta builds on top of stable ones.

@@ -97,6 +97,14 @@ enum StageStories {
             }) {
                 ClientRootView()
             },
+            GalleryStory("stage/stats", orientation: .landscape, configure: { $0.pairAll() }, setup: { stage in
+                stage.client.statsInterval = .seconds(600)
+                stage.client.setShowsStats(true)
+                await stage.connectFirst()
+                stage.playSecondOfVideo()
+            }) {
+                ClientRootView()
+            },
             GalleryStory("stage/waiting-for-video", orientation: .landscape, showsStills: false,
                          configure: { $0.pairAll() }, setup: { await $0.connectFirst() }) {
                 ClientRootView()

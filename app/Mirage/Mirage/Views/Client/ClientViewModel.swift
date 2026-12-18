@@ -51,6 +51,13 @@ final class ClientViewModel {
     /// The Mac's own monitors stay black while this device is connected.
     var hidesMacScreen: Bool
     var externalScreenSize: CGSize?
+    var showsStats: Bool
+    /// Live numbers for the active display while `showsStats` is on.
+    var stats: StreamStats?
+    @ObservationIgnored var statsTask: Task<Void, Never>?
+    @ObservationIgnored var statsSample: (channel: UInt8, at: ContinuousClock.Instant)?
+    /// How often the stats refresh; the gallery stretches it so its numbers hold still.
+    @ObservationIgnored var statsInterval: Duration = .seconds(1)
     /// The last picture of each Mac's screen, by host id.
     var snapshots: [String: CGImage] = [:]
 
@@ -87,6 +94,7 @@ final class ClientViewModel {
         matchesDeviceResolution = defaults.bool(forKey: MiragePreferences.Key.matchesDeviceResolution)
         followsFocus = defaults.bool(forKey: MiragePreferences.Key.followsFocus)
         hidesMacScreen = defaults.bool(forKey: MiragePreferences.Key.hidesMacScreen)
+        showsStats = defaults.bool(forKey: MiragePreferences.Key.showsStats)
         splitAxis = defaults.string(forKey: MiragePreferences.Key.splitAxis).flatMap(SplitAxis.init(rawValue:)) ?? .sideBySide
     }
 
@@ -247,6 +255,7 @@ final class ClientViewModel {
         if matchesDeviceResolution { requestVirtualDisplay() }
         if followsFocus { connection.send(.followFocus(deviceDisplayRequest)) }
         updateSubscriptions()
+        if showsStats { startStats() }
     }
 
     private func handle(_ event: SessionEvent) {
@@ -257,6 +266,7 @@ final class ClientViewModel {
         case let .notice(text): notice = text
         case let .clipboard(item): clipboard.write(item)
         case let .pointer(position): followMacPointer(position)
+        case let .roundTrip(milliseconds): measuredRoundTrip(milliseconds)
         case let .closed(reason): sessionClosed(unexpectedly: reason != nil)
         }
     }
@@ -264,6 +274,7 @@ final class ClientViewModel {
     private func sessionClosed(unexpectedly: Bool) {
         guard let host = connectedHost else { return }
         rememberSession(of: host.id)
+        stopStats()
         sessionTasks.forEach { $0.cancel() }
         sessionTasks = []
         subscriptions = [:]
@@ -295,6 +306,7 @@ final class ClientViewModel {
 
     private func endSession() {
         if let host = connectedHost { rememberSession(of: host.id) }
+        stopStats()
         sessionTasks.forEach { $0.cancel() }
         sessionTasks = []
         subscriptions = [:]

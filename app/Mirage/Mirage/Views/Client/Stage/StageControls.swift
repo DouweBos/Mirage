@@ -148,6 +148,9 @@ struct StageControls: View {
             Toggle(isOn: Binding(get: { client.followsFocus }, set: client.setFollowsFocus)) {
                 Label("Follow Focused Window", systemImage: "macwindow.on.rectangle")
             }
+            Toggle(isOn: Binding(get: { client.showsStats }, set: client.setShowsStats)) {
+                Label("Show Stream Stats", systemImage: "chart.bar.xaxis")
+            }
             Divider()
             Button { picksFile = true } label: {
                 Label("Send File to Mac…", systemImage: "square.and.arrow.up.on.square")

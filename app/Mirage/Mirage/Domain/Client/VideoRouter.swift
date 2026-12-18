@@ -15,6 +15,7 @@ nonisolated final class VideoRouter: @unchecked Sendable {
     private var renderers: [UInt8: WeakRenderer] = [:]
     private var samplers: [UInt8: [WeakSampler]] = [:]
     private var keyframeRequester: (@Sendable (UInt8) -> Void)?
+    private var counters: [UInt8: StreamCounters] = [:]
 
     func setKeyframeRequester(_ requester: (@Sendable (UInt8) -> Void)?) {
         lock.withLock { keyframeRequester = requester }
@@ -50,10 +51,20 @@ nonisolated final class VideoRouter: @unchecked Sendable {
 
     func deliver(_ packet: VideoPacket) {
         let (renderer, taps) = lock.withLock {
-            (renderers[packet.channel]?.renderer, packet.isKeyframe ? samplers[packet.channel]?.compactMap(\.sampler) ?? [] : [])
+            counters[packet.channel, default: StreamCounters()].count(packet)
+            return (renderers[packet.channel]?.renderer, packet.isKeyframe ? samplers[packet.channel]?.compactMap(\.sampler) ?? [] : [])
         }
         renderer?.enqueue(packet)
         taps.forEach { $0.sample(packet) }
+    }
+
+    /// What arrived on a channel since the last call.
+    func takeCounters(for channel: UInt8) -> StreamCounters {
+        lock.withLock {
+            let taken = counters[channel] ?? StreamCounters()
+            counters[channel]?.reset()
+            return taken
+        }
     }
 
     #if DEBUG
@@ -74,5 +85,32 @@ nonisolated final class VideoRouter: @unchecked Sendable {
     private func requestKeyframe(_ channel: UInt8) {
         let requester = lock.withLock { keyframeRequester }
         requester?(channel)
+    }
+}
+
+nonisolated struct StreamCounters: Equatable, Sendable {
+    var frames = 0
+    var bytes = 0
+    /// Frames the host skipped or the network lost, from gaps in the sequence.
+    var missed = 0
+    var width = 0
+    var height = 0
+    private var lastSequence: UInt32?
+
+    mutating func count(_ packet: VideoPacket) {
+        if let last = lastSequence, packet.sequence &- last > 1, packet.sequence &- last < 1_000 {
+            missed += Int(packet.sequence &- last) - 1
+        }
+        lastSequence = packet.sequence
+        frames += 1
+        bytes += packet.data.count
+        width = Int(packet.width)
+        height = Int(packet.height)
+    }
+
+    mutating func reset() {
+        frames = 0
+        bytes = 0
+        missed = 0
     }
 }

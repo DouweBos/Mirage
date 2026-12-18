@@ -84,6 +84,8 @@ enum SessionEvent: Equatable {
     case notice(String)
     case clipboard(ClipboardItem)
     case pointer(PointerPosition)
+    /// Milliseconds a ping took to come back.
+    case roundTrip(Double)
     /// The connection ended; nil when it closed cleanly.
     case closed(String?)
 }

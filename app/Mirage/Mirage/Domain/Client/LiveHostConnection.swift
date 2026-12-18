@@ -279,6 +279,7 @@ final class LiveHostConnection: HostConnectionProtocol {
             lastNotice = text
             continuation?.yield(.notice(text))
         case let .ping(sentAt): connection?.send(.pong(sentAt: sentAt))
+        case let .pong(sentAt): continuation?.yield(.roundTrip((Date().timeIntervalSinceReferenceDate - sentAt) * 1000))
         case .goodbye: hostSaidGoodbye()
         default: break
         }

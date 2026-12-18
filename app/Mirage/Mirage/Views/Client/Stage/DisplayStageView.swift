@@ -10,6 +10,8 @@ import SwiftUI
 struct DisplayStageView: View {
     let host: HostEndpoint
     @Environment(ClientViewModel.self) private var client
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var showsKeyboard = false
     @State private var showsControls: Bool
     /// Bumped by every touch on the controls, restarting the timer that hides them.
@@ -35,6 +37,7 @@ struct DisplayStageView: View {
         .animation(.spring(duration: 0.45), value: client.splitDisplayID)
         .overlay(alignment: .top) { controls }
         .overlay(alignment: .bottom) { notice }
+        .overlay(alignment: .bottomLeading) { statsReadout }
         .environment(\.colorScheme, .dark)
         .task(id: activity) { await hideControlsLater() }
         #if os(iOS)
@@ -73,6 +76,15 @@ struct DisplayStageView: View {
                     try? await Task.sleep(for: .seconds(6))
                     client.dismissNotice()
                 }
+        }
+    }
+
+    @ViewBuilder private var statsReadout: some View {
+        if let stats = client.stats, !client.showsAllDisplays, client.notice == nil {
+            StatsOverlay(stats: stats, isCompact: verticalSizeClass == .compact || horizontalSizeClass == .compact)
+                .padding(Theme.Spacing.md)
+                .allowsHitTesting(false)
+                .transition(.opacity)
         }
     }
 

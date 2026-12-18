@@ -76,6 +76,20 @@ final class GalleryStage {
         story.content().environment(client)
     }
 
+    /// Runs a second of 60 fps video, two frames short, through the router so the stats have numbers to show.
+    func playSecondOfVideo() {
+        guard let id = client.activeDisplayID, let channel = client.channel(for: id, role: .main),
+              let display = client.displays.first(where: { $0.id == id }) else { return }
+        let start = ContinuousClock.now
+        client.sampleStats(at: start)
+        for sequence in UInt32(1)...62 where sequence != 20 && sequence != 40 {
+            router.deliver(VideoPacket(channel: channel, codec: .hevc, isKeyframe: false, sequence: sequence, timestamp: 0,
+                                       width: UInt16(display.pixelWidth / 2), height: UInt16(display.pixelHeight / 2),
+                                       parameterSets: [], data: Data(count: 52_000)))
+        }
+        client.sampleStats(at: start + .seconds(1))
+    }
+
     /// Fills every subscribed stream with a desktop at its display's shape.
     func showStills() {
         for (key, channel) in client.subscriptions {

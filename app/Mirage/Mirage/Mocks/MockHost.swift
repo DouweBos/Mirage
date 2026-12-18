@@ -120,7 +120,10 @@ final class MockHostConnection: HostConnectionProtocol {
         continuation?.yield(event)
     }
 
-    func send(_ message: WireMessage) { sent.append(message) }
+    func send(_ message: WireMessage) {
+        sent.append(message)
+        if case .ping = message { emit(.roundTrip(3.4)) }
+    }
 
     func sendFile(at url: URL, name: String) async throws { sentFiles.append(name) }
 
