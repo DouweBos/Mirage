@@ -1,48 +1,98 @@
 # Mirage
 
-# Mirage
+Use your Mac from your iPad, smoothly and with every display, over your local network.
 
-**Use your Mac from your iPad, smoothly and with every display, over your local network.**
+Mirage streams a Mac's screen to an iPad and sends the iPad's input back, so the iPad feels like sitting at the Mac. It's built for one person on their own home network: no accounts, no cloud, no relay servers. The full brief is in [docs/PRODUCT.md](docs/PRODUCT.md).
 
-## What it is
-Mirage streams a Mac's screen to an iPad and sends the iPad's input back, so the iPad feels like sitting at the Mac. It's built for one person on their own home network: no accounts, no cloud, no relay servers.
+- **Mirage Host** (macOS): a menu bar app on the Mac being controlled. It advertises the Mac over Bonjour, shows the pairing code and lists the displays an iPad can show.
+- **Mirage** (iPadOS): finds Macs on the network, pairs with a 6-digit code once, and shows one display or all of them.
 
-## Platforms
-- **Mirage Host** (macOS 14+, Apple silicon): a menu bar app on the Mac being controlled.
-- **Mirage** (iPadOS 17+): the client app on the iPad.
+## Features
 
-## Core features
-1. **Smooth streaming**
-   - 60 fps by default; 120 fps on ProMotion iPads when the network allows.
-   - Under 30 ms from input to what you see, on a normal LAN.
-   - Hardware HEVC/H.264 encoding on the Mac (ScreenCaptureKit + VideoToolbox) and hardware decoding on the iPad.
-   - Bitrate adapts to Wi-Fi conditions automatically and drops resolution before frame rate.
-2. **Multiple monitors**
-   - Lists all of the Mac's displays.
-   - Switch displays with a gesture or a shortcut, or see them all at once.
-   - Can open a second display on an external monitor connected to the iPad.
-3. **Native Mac-like input**
-   - Magic Keyboard / trackpad / mouse with real pointer, scroll momentum and right-click.
-   - Mac shortcuts pass through (Cmd-Tab, Cmd-Space, Cmd-Q, Ctrl-arrows).
-   - Touch mode for when there's no keyboard: tap to click, two-finger scroll, pinch to zoom.
-4. **Matches the iPad's screen**
-   - Optionally creates a virtual display on the Mac at the iPad's exact resolution and aspect ratio, so there are no black bars and nothing is scaled.
-5. **Clipboard and audio**
-   - Clipboard syncs both ways.
-   - Optionally streams the Mac's audio to the iPad.
-6. **Zero-config pairing**
-   - The Mac is found automatically on the LAN via Bonjour.
-   - First-time pairing with a 6-digit code shown on the Mac; the devices are trusted after that.
-   - All traffic is end-to-end encrypted.
-7. **Reliability**
-   - The host starts at login and survives sleep, wake and network changes.
-   - It reconnects automatically within seconds.
-   - Optionally wakes the Mac over the network (Wake-on-LAN).
+- Automatic discovery over Bonjour; first-time pairing with a code shown on the Mac
+- Every display of the Mac, switched with a gesture or Control-Option-[ / ]
+- Opens at login on the Mac
+- Planned: hardware HEVC streaming at 60–120 fps with adaptive bitrate, keyboard/trackpad/touch input, virtual displays at the iPad's resolution, clipboard and audio, Wake-on-LAN
 
-## Non-goals (v1)
-Connecting over the internet, Windows or Linux hosts, more than one viewer at once, file transfer, recording, and accounts or sign-in.
+## Download
 
-## Success criteria
-- On a 5 GHz network, using it feels like working on a local Mac: no noticeable lag when typing or scrolling, and steady frames while dragging windows.
-- From opening the iPad app to controlling the Mac takes under 3 seconds.
-- It runs for weeks without manual restarts.
+Signed, notarized builds of Mirage Host with automatic updates will be at [houwert.dev/mirage](https://houwert.dev/mirage). The iPad app ships through TestFlight.
+
+## Requirements
+
+- macOS 14+ on Apple silicon (Mirage Host), iPadOS 17+ (Mirage)
+- Xcode 26+ to build (Swift tools 6.2)
+
+## Building from source
+
+```sh
+git clone https://github.com/DouweBos/Mirage.git && cd Mirage
+swift build && swift test   # MirageKit
+cd app/Mirage
+xcodebuild -project Mirage.xcodeproj -scheme Mirage -derivedDataPath build \
+  -destination 'platform=macOS,arch=arm64' build CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM=
+open build/Build/Products/Debug/Mirage.app
+xcodebuild -project Mirage.xcodeproj -scheme Mirage -derivedDataPath build \
+  -destination 'generic/platform=iOS Simulator' build
+```
+
+Or open `app/Mirage/Mirage.xcodeproj` in Xcode and run the `Mirage` scheme on My Mac (the host) or an iPad (the client). To sign with your own team, create `app/Mirage/Config/Mirage.local.xcconfig` (gitignored) with your `DEVELOPMENT_TEAM` and a `MIRAGE_BUNDLE_ID_PREFIX` of your own. It pulls in MirageKit from `Packages/MirageKit` as a local package; the only remote dependency is [Sparkle](https://github.com/sparkle-project/Sparkle), on macOS only.
+
+## MirageKit
+
+MirageKit is Mirage's UI-free engine as a Swift package: the wire protocol between host and client (`WireMessage`, `MessageFramer`), pairing (`PairingCode`, `WakeOnLAN`) and the stream's adaptive quality (`StreamSettings`, `BitratePolicy`, which drops bitrate, then resolution, before frame rate). It has no dependencies and no platform frameworks, so it builds and tests on macOS without a simulator.
+
+```swift
+dependencies: [
+    .package(url: "https://github.com/DouweBos/Mirage.git", from: "0.1.0"),
+],
+targets: [
+    .target(name: "MyApp", dependencies: [.product(name: "MirageKit", package: "Mirage")]),
+]
+```
+
+The root `Package.swift` exposes the product; the sources live in `Packages/MirageKit`. Build and test it with `swift build && swift test` from the repository root.
+
+## Architecture
+
+### Directory Structure
+
+```
+app/Mirage/Mirage/
+├── Commands/        # MirageAction and the client's Display menu
+├── Components/      # Mirage-specific reusable views (DisplayRow)
+├── DesignSystem/    # Theme tokens, cards, banners, empty states
+├── Domain/          # Service protocols and live implementations
+│   ├── HostServicesProtocol    # Display provider, advertiser, browser, connection
+│   ├── BonjourHostAdvertiser   # Makes the Mac findable (Network.framework)
+│   ├── BonjourHostBrowser      # Finds Macs on the LAN
+│   └── SystemDisplayProvider   # The Mac's displays (CoreGraphics, macOS only)
+├── Models/          # App-only value types
+├── Mocks/           # Mock services and fixtures for previews, tests and -MirageMockHost
+├── Views/
+│   ├── Host/        # Mirage Host: menu bar scenes, status, pairing code (macOS)
+│   ├── Client/      # The iPad client: host list, pairing, display stage
+│   └── Settings/    # Settings and preferences
+├── Updates/         # Sparkle (macOS only)
+└── Utilities/       # Launch options
+```
+
+### Key Patterns
+
+- **One multiplatform target**: macOS builds Mirage Host, iPadOS the client. Platform splits sit behind `#if os(...)` at the edges only.
+- **MirageKit**: the protocol, pairing and bitrate logic live in `Packages/MirageKit` (see above).
+- **Protocol-driven**: ViewModels depend on `HostBrowserProtocol`, `HostConnectionProtocol`, `DisplayProviderProtocol` and `HostAdvertiserProtocol`, with `Mock*` implementations for previews and tests.
+- **Observable ViewModels**: `HostViewModel` and `ClientViewModel` are `@MainActor @Observable`, injected with `.environment()`.
+- **Streams in, functions out**: services report through `AsyncStream`s; views change state only through ViewModel functions and `handle(_:)`.
+
+### Data Flow
+
+```
+Mac displays / Bonjour  →  Domain services  →  AsyncStream  →  ViewModels  →  Views
+                              (protocols)                     (@Observable)  (SwiftUI)
+iPad input  →  ClientViewModel  →  HostConnection  →  WireMessage / MessageFramer  →  Mirage Host
+```
+
+## License
+
+Copyright (c) 2026 Douwe Bos.

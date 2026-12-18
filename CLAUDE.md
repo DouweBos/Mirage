@@ -1,0 +1,72 @@
+# Mirage
+
+Use your Mac from your iPad over the local network. One SwiftUI app target: on macOS it is **Mirage Host**, a menu bar app that advertises the Mac over Bonjour, shows the pairing code and will capture and stream its displays; on iPadOS it is the **Mirage** client that finds Macs, pairs once with a 6-digit code and shows their displays. The product brief is `docs/PRODUCT.md`.
+
+## Repo layout
+
+```
+Package.swift                 # exposes MirageKit to other apps; keep in step with Packages/MirageKit/Package.swift
+Packages/MirageKit/           # UI-free engine: wire protocol, framing, pairing, bitrate policy
+app/Mirage/Mirage.xcodeproj   # one multiplatform target + MirageTests + MirageUITests, shared scheme committed
+app/Mirage/Mirage/            # app sources (folder-synchronized: new files compile without pbxproj edits)
+app/Mirage/Config/Mirage.xcconfig   # team, bundle id prefix; override in a gitignored Mirage.local.xcconfig
+app/Mirage/.swiftlint.yml
+scripts/render-icon.swift     # renders AppIcon.icon
+fastlane/, Gemfile, .github/workflows/release.yml, .changeset/
+docs/CONVENTIONS.md, docs/PRODUCT.md
+```
+
+## Development Guidelines
+
+- This is not a production app. Never plan or implement data migrations — just refactor directly.
+- Prefer functions on ViewModels over writing to properties directly. This makes adding analytics easier later.
+- ViewModels use `@Observable` and `@MainActor`. `HostViewModel` (macOS) and `ClientViewModel` (iPadOS) own their state; menus, shortcuts and `-MirageAction` go through their `handle(_:)`.
+- Views and ViewModels depend on the protocols in `Domain/HostServicesProtocol.swift`, never on `Bonjour*` or `SystemDisplayProvider`; each has a `Mock*` in `Mocks/`.
+- Never move toolbar items out of `.toolbar {}` into the view hierarchy.
+- One multiplatform target (macOS 14, iPadOS 17, iPad only). Keep platform splits in `#if os(...)` at the smallest scope, only at the edges (app shell, commands, Sparkle, platform services and views). Domain protocols, ViewModels, the design system and MirageKit stay platform-neutral. Sparkle is macOS only.
+- How to verify: after any Swift change, also run the iOS simulator build below; SwiftLint and the macOS build miss iOS-only breakage. Always pass `-derivedDataPath build`: it is worktree-local and goes away with the worktree.
+
+## MirageKit
+
+`Packages/MirageKit` is the UI-free engine: `WireMessage` and `MessageFramer` (the protocol between host and client), `PairingCode` and `WakeOnLAN`, `StreamSettings` and `BitratePolicy`. The root `Package.swift` exposes it as the `MirageKit` product.
+
+- No SwiftUI, AppKit, UIKit or other platform frameworks, and no `#if os()`. It must build and test on macOS without a simulator.
+- Value types are `nonisolated` and `Sendable`: they cross the network queues.
+- Keep `swift build && swift test` at the repository root green, along with the app's build and tests.
+- MirageKit's `Package.swift` and the root one must keep the same targets and settings.
+- Fix bugs found through the app in MirageKit itself, not around it in the app.
+- Breaking API changes need a `minor` bump, with a note for other apps in the changeset.
+
+## Design system
+
+1. All colors come from `Theme` (asset catalog tokens, light and dark). No `Color.red`, `Color(red:)`, hex or platform colors in views.
+2. Content sits in cards (`.card()`, or `.panel()` for edge-to-edge lists) on `Theme.background`.
+3. SF Symbols only, no emoji. Codes, resolutions and rates use `.monoCaption` (the pairing code `.pairingCode`).
+4. Reusable components live in `DesignSystem/` (tokens and primitives) or `Components/` (Mirage-specific), each with a `#Preview`. Check both before building a one-off.
+
+## Build and test
+
+```sh
+swift build && swift test   # MirageKit, from the repository root
+cd app/Mirage
+xcodebuild -project Mirage.xcodeproj -scheme Mirage -derivedDataPath build -destination 'platform=macOS,arch=arm64' build
+xcodebuild -project Mirage.xcodeproj -scheme Mirage -derivedDataPath build -destination 'platform=macOS,arch=arm64' test -only-testing:MirageTests
+xcodebuild -project Mirage.xcodeproj -scheme Mirage -derivedDataPath build -destination 'generic/platform=iOS Simulator' build
+```
+
+Launch the Mac build with `open -n build/Build/Products/Debug/Mirage.app`. Lint with `swiftlint` from `app/Mirage`. UI tests run only on request; they take over the screen. For local builds without a paid account, append `CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM=`.
+
+Dev launch flags: `-MirageMockHost YES` runs on fixtures with no network (the host shows two displays and code `123 456`; the client finds two Macs and accepts that code). `-MirageHostWindow YES` (macOS) shows the menu bar item's content in a window, since the menu bar window can't be opened from a script. `-MirageAction <MirageAction rawValue>` runs an action once started (e.g. `connectFirstHost`, `nextDisplay`, `regeneratePairingCode`). `-MirageAppearance dark|light` forces an appearance.
+
+Never pair with, stream from or send input to a real Mac other than the one you're on while testing; use `-MirageMockHost YES`.
+
+Releases: run the Release workflow on `main` with a `beta` or `production` channel. Two legs build in parallel with one version and build number: `fastlane mac release` signs, notarizes and appends Mirage Host to the Sparkle appcast served through houwert.dev/mirage/updates; `fastlane ios testflight` uploads the iPad app to TestFlight. Once both pass, `fastlane mac publish` tags, writes the changelog (production) and creates the GitHub release.
+
+## Conventions
+
+- Files under 500 lines, views under 300; split when approaching that.
+- Commit when a thing is done. Every feature, fix or refactor gets its own commit the moment it works, with its tests and docs, so each one stands alone and is revertable. If several unrelated changes have piled up in the tree, split them by hunk rather than committing one lump. Committing is not pushing: push only when asked.
+- Commit messages: Conventional Commits, `type(scope): subject`, one short lowercase subject.
+- Comments explain why, in 1–2 lines, describing the code as it stands.
+- User-facing changes add a changeset: `.changeset/<name>.md` with front matter `"mirage": minor` (new features) or `"mirage": patch` (fixes), and a short note for users (a `- ` list for several). These become the release notes and set the version bump. Never write `major`: Mirage stays 0.x until 1.0 is a deliberate decision, and the release lane rejects it.
+- See `docs/CONVENTIONS.md` for protocols, naming and testing.
