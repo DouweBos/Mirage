@@ -4,7 +4,7 @@
 #if os(macOS)
 import SwiftUI
 
-/// Sparkle's beta channel and a manual check; Mac only, the iPad app updates through TestFlight.
+/// Sparkle's beta channel and a manual check; Mac only, the iPhone and iPad app updates through TestFlight.
 struct UpdatesSection: View {
     @AppStorage(MiragePreferences.Key.receivesBetaUpdates) private var receivesBetaUpdates = false
     @Environment(AppUpdater.self) private var updater

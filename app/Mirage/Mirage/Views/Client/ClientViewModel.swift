@@ -1,7 +1,7 @@
 // Views/Client/ClientViewModel.swift
 // Mirage
 //
-// The iPad's state: the Macs on the network, pairing, and which display it shows.
+// The client's state: the Macs on the network, pairing, and which display it shows.
 
 import Foundation
 import MirageKit

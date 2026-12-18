@@ -12,7 +12,7 @@ public nonisolated struct DisplayInfo: Codable, Hashable, Identifiable, Sendable
     public var pixelHeight: Int
     public var refreshRate: Int
     public var isMain: Bool
-    /// A display Mirage created at the iPad's resolution, gone when the session ends.
+    /// A display Mirage created at the client's resolution, gone when the session ends.
     public var isVirtual: Bool
 
     public init(id: UInt32, name: String, pixelWidth: Int, pixelHeight: Int, refreshRate: Int = 60,

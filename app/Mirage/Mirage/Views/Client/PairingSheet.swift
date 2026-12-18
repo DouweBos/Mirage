@@ -4,7 +4,7 @@
 import MirageKit
 import SwiftUI
 
-/// First connection to a Mac: the code it shows proves the iPad is in the same room.
+/// First connection to a Mac: the code it shows proves the device is in the same room.
 struct PairingSheet: View {
     let host: HostEndpoint
     @Environment(ClientViewModel.self) private var client

@@ -33,7 +33,7 @@ final class HostViewModel {
     var statusText: String {
         switch advertising {
         case .starting: "Starting…"
-        case let .advertising(name): "Waiting for an iPad · visible as \(name)"
+        case let .advertising(name): "Waiting for an iPhone or iPad · visible as \(name)"
         case let .failed(message): "Not visible on the network: \(message)"
         }
     }

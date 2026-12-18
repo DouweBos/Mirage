@@ -5,7 +5,7 @@
 import AppKit
 import SwiftUI
 
-/// Starts hosting at launch, before anyone opens the menu, so the iPad can find the Mac right after login.
+/// Starts hosting at launch, before anyone opens the menu, so an iPhone or iPad can find the Mac right after login.
 final class HostAppDelegate: NSObject, NSApplicationDelegate {
     let host = LaunchOptions.usesMockHost ? HostViewModel.mock() : HostViewModel.live()
     let updater = AppUpdater()

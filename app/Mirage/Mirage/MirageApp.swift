@@ -1,7 +1,7 @@
 // MirageApp.swift
 // Mirage
 //
-// On macOS this is Mirage Host, a menu bar app; on iPadOS it's the client.
+// On macOS this is Mirage Host, a menu bar app; on iPhone and iPad it's the client.
 
 import SwiftUI
 

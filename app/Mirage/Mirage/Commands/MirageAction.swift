@@ -8,7 +8,7 @@ import Foundation
 enum MirageAction: String, CaseIterable {
     // Host (macOS)
     case regeneratePairingCode
-    // Client (iPadOS)
+    // Client (iPhone and iPad)
     case connectFirstHost
     case nextDisplay
     case previousDisplay

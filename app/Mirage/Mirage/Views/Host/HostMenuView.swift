@@ -1,7 +1,7 @@
 // Views/Host/HostMenuView.swift
 // Mirage
 //
-// The menu bar window: status, the pairing code and the displays an iPad can show.
+// The menu bar window: status, the pairing code and the displays an iPhone or iPad can show.
 
 import MirageKit
 import SwiftUI
@@ -55,7 +55,7 @@ struct HostMenuView: View {
                 .help("New code")
                 .accessibilityLabel("New pairing code")
             }
-            Text("Enter this code on your iPad the first time it connects.")
+            Text("Enter this code on your iPhone or iPad the first time it connects.")
                 .font(.caption)
                 .foregroundStyle(Theme.textSecondary)
         }

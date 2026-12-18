@@ -18,7 +18,7 @@ struct SettingsView: View {
     }
 }
 
-/// The settings themselves, shared by the Mac's Settings window and the iPad's settings sheet.
+/// The settings themselves, shared by the Mac's Settings window and the iPhone and iPad settings sheet.
 struct SettingsSections: View {
     @AppStorage(MiragePreferences.Key.appearance) private var appearance = AppAppearance.system.rawValue
 

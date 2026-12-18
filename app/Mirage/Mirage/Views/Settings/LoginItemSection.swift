@@ -5,7 +5,7 @@
 import ServiceManagement
 import SwiftUI
 
-/// Starts Mirage Host at login, so the iPad can reach the Mac without anyone opening the app.
+/// Starts Mirage Host at login, so an iPhone or iPad can reach the Mac without anyone opening the app.
 struct LoginItemSection: View {
     @State private var isEnabled = SMAppService.mainApp.status == .enabled
     @State private var errorMessage: String?

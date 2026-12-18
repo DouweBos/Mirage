@@ -45,30 +45,48 @@ struct DisplayStageView: View {
 private struct DisplayStageBar: View {
     let host: HostEndpoint
     @Environment(ClientViewModel.self) private var client
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    private var isCompact: Bool { sizeClass == .compact }
+    #else
+    private var isCompact: Bool { false }
+    #endif
 
     var body: some View {
         HStack(spacing: Theme.Spacing.md) {
             Label(host.name, systemImage: "desktopcomputer")
                 .font(.rowTitle)
                 .foregroundStyle(Theme.textPrimary)
+                .lineLimit(1)
             Spacer()
             if client.displays.count > 1 {
-                Picker("Display", selection: Binding(get: { client.selectedDisplayID ?? 0 }, set: client.selectDisplay)) {
-                    ForEach(client.displays) { Text($0.name).tag($0.id) }
-                }
-                .pickerStyle(.segmented)
-                .frame(maxWidth: 360)
+                displayPicker
                 Button(action: client.toggleAllDisplays) {
                     Image(systemName: client.showsAllDisplays ? "rectangle" : "rectangle.split.2x1")
                 }
                 .accessibilityLabel(client.showsAllDisplays ? "Show one display" : "Show all displays")
             }
-            Button("Disconnect", role: .destructive, action: client.disconnect)
+            Button(role: .destructive, action: client.disconnect) {
+                if isCompact { Image(systemName: "xmark.circle") } else { Text("Disconnect") }
+            }
+            .accessibilityLabel("Disconnect")
         }
         .padding(.horizontal, Theme.Spacing.lg)
         .padding(.vertical, Theme.Spacing.sm)
         .background(Theme.surface)
         .overlay(alignment: .bottom) { Divider() }
+    }
+
+    // A segmented control doesn't fit an iPhone's width; a menu does.
+    @ViewBuilder private var displayPicker: some View {
+        let picker = Picker("Display", selection: Binding(get: { client.selectedDisplayID ?? 0 }, set: client.selectDisplay)) {
+            ForEach(client.displays) { Text($0.name).tag($0.id) }
+        }
+        if isCompact {
+            picker.pickerStyle(.menu).lineLimit(1).fixedSize()
+        } else {
+            picker.pickerStyle(.segmented).frame(maxWidth: 360)
+        }
     }
 }
 

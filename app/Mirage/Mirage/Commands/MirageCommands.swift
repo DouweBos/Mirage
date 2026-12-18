@@ -1,7 +1,7 @@
 // Commands/MirageCommands.swift
 // Mirage
 //
-// The client's menu items, shown in the iPad's keyboard shortcut overlay. They use Control-Option
+// The client's menu items, shown in the keyboard shortcut overlay when a hardware keyboard is attached. They use Control-Option
 // so the Mac shortcuts the stream passes through (Cmd-Tab, Cmd-Space, Ctrl-arrows) stay free.
 
 import SwiftUI

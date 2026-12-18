@@ -1,7 +1,7 @@
 // Views/Client/ClientRootView.swift
 // Mirage
 //
-// The iPad's one window: the Macs on the network until one is connected, then its displays.
+// The client's one window: the Macs on the network until one is connected, then its displays.
 
 import MirageKit
 import SwiftUI
