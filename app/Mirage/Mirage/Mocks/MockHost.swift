@@ -15,8 +15,8 @@ enum MockData {
     ]
 
     static let hosts = [
-        HostEndpoint(id: "a1b2c3d4e5f60718", name: "Studio Mac", serviceName: "Studio Mac"),
-        HostEndpoint(id: "0918f7e6d5c4b3a2", name: "MacBook Pro", serviceName: "MacBook Pro")
+        HostEndpoint(id: "a1b2c3d4e5f60718", name: "Studio Mac", serviceName: "Studio Mac", kind: .desktop),
+        HostEndpoint(id: "0918f7e6d5c4b3a2", name: "MacBook Pro", serviceName: "MacBook Pro", kind: .laptop)
     ]
 
     static let hostInfo = HostInfo(hostName: "Studio Mac", macAddresses: ["3c:22:fb:00:00:01"], canCaptureScreen: true,

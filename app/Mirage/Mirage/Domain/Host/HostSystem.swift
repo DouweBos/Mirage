@@ -6,6 +6,7 @@
 #if os(macOS)
 import AppKit
 import ApplicationServices
+import IOKit.ps
 import IOKit.pwr_mgt
 import MirageKit
 import UserNotifications
@@ -98,6 +99,17 @@ final class PairingNotifier {
 }
 
 enum NetworkInterfaces {
+    /// A Mac with an internal battery is a laptop.
+    static var deviceKind: HostEndpoint.Kind {
+        guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
+              let sources = IOPSCopyPowerSourcesList(info)?.takeRetainedValue() as? [CFTypeRef] else { return .desktop }
+        let hasBattery = sources.contains { source in
+            let description = IOPSGetPowerSourceDescription(info, source)?.takeUnretainedValue() as? [String: Any]
+            return description?[kIOPSTypeKey] as? String == kIOPSInternalBatteryType
+        }
+        return hasBattery ? .laptop : .desktop
+    }
+
     /// Hardware addresses of the Mac's Ethernet and Wi-Fi interfaces, for Wake-on-LAN.
     nonisolated static func macAddresses() -> [String] {
         var addresses: [String] = []

@@ -12,6 +12,8 @@ nonisolated struct TrustedPeer: Codable, Hashable, Identifiable, Sendable {
     var pairedAt: Date
     var macAddresses: [String] = []
     var lastAddress: String?
+    /// Raw `HostEndpoint.Kind`, remembered so an offline Mac still shows the right icon.
+    var kind: String?
 
     var id: String { DeviceIdentity.fingerprint(of: publicKey) }
 }

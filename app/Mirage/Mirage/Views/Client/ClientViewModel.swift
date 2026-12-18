@@ -273,6 +273,7 @@ final class ClientViewModel {
             host.isPaired = true
             host.macAddresses = known.macAddresses
             host.lastAddress = known.lastAddress
+            host.kind = host.kind ?? known.kind
             return host
         }
         merged += paired.filter { known in !foundHosts.contains { $0.id == known.id } }

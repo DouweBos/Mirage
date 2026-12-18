@@ -66,7 +66,8 @@ final class HostServer: HostServerProtocol {
             scheduleRestart()
             return
         }
-        let txt = NWTXTRecord([HostEndpoint.fingerprintKey: services.identity.fingerprint])
+        let txt = NWTXTRecord([HostEndpoint.fingerprintKey: services.identity.fingerprint,
+                               HostEndpoint.kindKey: NetworkInterfaces.deviceKind.rawValue])
         listener.service = NWListener.Service(name: services.hostName, type: MirageService.bonjourType, txtRecord: txt)
         listener.serviceRegistrationUpdateHandler = { [weak self] change in
             guard case let .add(endpoint) = change, case let .service(name, _, _, _) = endpoint else { return }

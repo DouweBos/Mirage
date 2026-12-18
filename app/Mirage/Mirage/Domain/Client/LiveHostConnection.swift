@@ -18,6 +18,7 @@ final class LiveHostConnection: HostConnectionProtocol {
     private var waiter: CheckedContinuation<Frame, Error>?
     private var isStreaming = false
     private var lastNotice: String?
+    private var connectingKind: HostEndpoint.Kind?
     private var continuation: AsyncStream<SessionEvent>.Continuation?
     private var stream: AsyncStream<SessionEvent>?
 
@@ -29,7 +30,8 @@ final class LiveHostConnection: HostConnectionProtocol {
 
     var pairedHosts: [HostEndpoint] {
         trust.peers.map {
-            HostEndpoint(id: $0.id, name: $0.name, isPaired: true, macAddresses: $0.macAddresses, lastAddress: $0.lastAddress)
+            HostEndpoint(id: $0.id, name: $0.name, isPaired: true, macAddresses: $0.macAddresses, lastAddress: $0.lastAddress,
+                         kind: $0.kind.flatMap(HostEndpoint.Kind.init(rawValue:)))
         }
     }
 
@@ -55,6 +57,7 @@ final class LiveHostConnection: HostConnectionProtocol {
             }
             DispatchQueue.main.async { self?.receive(event, from: framed) }
         }
+        connectingKind = host.kind
         do {
             return try await authenticate(framed, host: host)
         } catch {
@@ -166,6 +169,7 @@ final class LiveHostConnection: HostConnectionProtocol {
                 peer.name = info.hostName
                 peer.macAddresses = info.macAddresses
                 if let address { peer.lastAddress = address }
+                if let kind = connectingKind { peer.kind = kind.rawValue }
             }
         }
         isStreaming = true

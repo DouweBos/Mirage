@@ -55,8 +55,12 @@ private final class BrowseSession {
         let hosts = results.compactMap { result -> HostEndpoint? in
             guard case let .service(name, _, _, _) = result.endpoint else { return nil }
             var fingerprint: String?
-            if case let .bonjour(txt) = result.metadata { fingerprint = txt[HostEndpoint.fingerprintKey] }
-            return HostEndpoint(id: fingerprint ?? name, name: name, serviceName: name)
+            var kind: HostEndpoint.Kind?
+            if case let .bonjour(txt) = result.metadata {
+                fingerprint = txt[HostEndpoint.fingerprintKey]
+                kind = txt[HostEndpoint.kindKey].flatMap(HostEndpoint.Kind.init(rawValue:))
+            }
+            return HostEndpoint(id: fingerprint ?? name, name: name, serviceName: name, kind: kind)
         }
         // The same Mac shows up once per interface (Wi-Fi, Ethernet, peer-to-peer).
         var seen = Set<String>()
