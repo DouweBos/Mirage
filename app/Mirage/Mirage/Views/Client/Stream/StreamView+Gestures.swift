@@ -64,8 +64,7 @@ extension StreamView: UIGestureRecognizerDelegate, UIPointerInteractionDelegate 
         guard isInteractive, !hasHandedOff else { return }
         let rect = pictureRect
         guard rect.width > 0, rect.height > 0 else { return }
-        // Raw counts run fast; slow ones stay precise, quick flicks speed up a little.
-        let gain = 0.45 * (1 + min(hypot(delta.x, delta.y) / 40, 1))
+        let gain = 1 + min(hypot(delta.x, delta.y) / 10, 2)
         let raw = CGPoint(x: pointer.x + delta.x * gain / rect.width, y: pointer.y + delta.y * gain / rect.height)
         pushAgainstEdges(raw, in: rect)
         movePointer(to: CGPoint(x: min(max(raw.x, 0), 1), y: min(max(raw.y, 0), 1)))
