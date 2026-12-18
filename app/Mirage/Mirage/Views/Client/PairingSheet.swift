@@ -17,7 +17,7 @@ struct PairingSheet: View {
                 Image(systemName: "lock.shield")
                     .font(.system(size: 40))
                     .foregroundStyle(Theme.accent)
-                Text("Enter the code shown in Mirage Host's menu on \(host.name).")
+                Text("Enter the code \(host.name) shows in Mirage Host's menu or notification.")
                     .multilineTextAlignment(.center)
                     .foregroundStyle(Theme.textSecondary)
                 TextField("123 456", text: $code)

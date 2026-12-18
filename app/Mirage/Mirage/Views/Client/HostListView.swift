@@ -12,6 +12,9 @@ struct HostListView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Spacing.md) {
+                if let message = client.notice {
+                    Banner(symbol: "info.circle.fill", message: message, onDismiss: client.dismissNotice)
+                }
                 if let message = client.errorMessage {
                     Banner(symbol: "exclamationmark.triangle.fill", message: message, tone: .negative,
                            onDismiss: client.dismissError)
@@ -23,7 +26,12 @@ struct HostListView: View {
                 } else {
                     VStack(spacing: 0) {
                         ForEach(client.hosts) { host in
-                            HostRow(host: host) { Task { await client.connect(to: host) } }
+                            HostRow(host: host, wake: { client.wake(host) }, connect: { Task { await client.connect(to: host) } })
+                                .contextMenu {
+                                    if host.isPaired {
+                                        Button("Forget This Mac", systemImage: "trash", role: .destructive) { client.forget(host) }
+                                    }
+                                }
                             if host.id != client.hosts.last?.id { Divider() }
                         }
                     }
@@ -55,28 +63,40 @@ struct HostListView: View {
 
 private struct HostRow: View {
     let host: HostEndpoint
+    let wake: () -> Void
     let connect: () -> Void
 
     var body: some View {
-        Button(action: connect) {
-            HStack(spacing: Theme.Spacing.md) {
-                Image(systemName: "desktopcomputer")
-                    .font(.title2)
-                    .foregroundStyle(Theme.accent)
-                    .frame(width: 36)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(host.name).font(.body.weight(.medium)).foregroundStyle(Theme.textPrimary)
-                    Text(host.isPaired ? "Paired" : "Not paired yet")
-                        .font(.caption)
-                        .foregroundStyle(Theme.textSecondary)
+        HStack(spacing: Theme.Spacing.md) {
+            Button(action: connect) {
+                HStack(spacing: Theme.Spacing.md) {
+                    Image(systemName: "desktopcomputer")
+                        .font(.title2)
+                        .foregroundStyle(host.isOnline ? Theme.accent : Theme.textSecondary)
+                        .frame(width: 36)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(host.name).font(.body.weight(.medium)).foregroundStyle(Theme.textPrimary)
+                        Text(status).font(.caption).foregroundStyle(Theme.textSecondary)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right").foregroundStyle(Theme.textSecondary)
                 }
-                Spacer()
-                Image(systemName: "chevron.right").foregroundStyle(Theme.textSecondary)
+                .contentShape(Rectangle())
             }
-            .padding(Theme.Spacing.lg)
-            .contentShape(Rectangle())
+            .buttonStyle(.plain)
+            if !host.isOnline, !host.macAddresses.isEmpty {
+                Button("Wake", action: wake).buttonStyle(.bordered)
+            }
         }
-        .buttonStyle(.plain)
+        .padding(Theme.Spacing.lg)
+    }
+
+    private var status: String {
+        switch (host.isOnline, host.isPaired) {
+        case (true, true): "Paired"
+        case (true, false): "Not paired yet"
+        case (false, _): "Not on the network · asleep or off"
+        }
     }
 }
 

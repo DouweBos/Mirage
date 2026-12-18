@@ -442,6 +442,7 @@
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
 				"ENABLE_APP_SANDBOX[sdk=macosx*]" = NO;
+				"SWIFT_OBJC_BRIDGING_HEADER[sdk=macosx*]" = "Mirage/Bridging/Mirage-Bridging-Header.h";
 				"ENABLE_HARDENED_RUNTIME[sdk=macosx*]" = YES;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -487,6 +488,7 @@
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
 				"ENABLE_APP_SANDBOX[sdk=macosx*]" = NO;
+				"SWIFT_OBJC_BRIDGING_HEADER[sdk=macosx*]" = "Mirage/Bridging/Mirage-Bridging-Header.h";
 				"ENABLE_HARDENED_RUNTIME[sdk=macosx*]" = YES;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;

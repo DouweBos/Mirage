@@ -23,6 +23,7 @@ struct HostScenes: Scene {
         Settings {
             SettingsView()
                 .environment(delegate.updater)
+                .environment(delegate.host)
                 .preferredColorScheme(colorScheme)
         }
         .commands {

@@ -1,7 +1,7 @@
 // Views/Host/HostViewModel.swift
 // Mirage
 //
-// Mirage Host's state: whether the Mac is findable, the pairing code and the displays it can stream.
+// Mirage Host's state: whether the Mac is findable, a pending pairing, the connected device and permissions.
 
 import Foundation
 import MirageKit
@@ -12,49 +12,78 @@ import Observation
 final class HostViewModel {
     private(set) var advertising: AdvertisingState = .starting
     private(set) var displays: [DisplayInfo] = []
-    private(set) var pairingCode: PairingCode
+    private(set) var pairingRequest: PairingRequest?
+    private(set) var client: ConnectedClient?
+    private(set) var trustedDevices: [TrustedPeer] = []
+    private(set) var permissions = HostPermissions(canCaptureScreen: true, canControlInput: true)
 
     @ObservationIgnored private let displayProvider: any DisplayProviderProtocol
-    @ObservationIgnored private let advertiser: any HostAdvertiserProtocol
+    @ObservationIgnored private let server: any HostServerProtocol
+    @ObservationIgnored private let permissionChecker: any HostPermissionsProtocol
     @ObservationIgnored private var isStarted = false
 
-    init(displayProvider: any DisplayProviderProtocol, advertiser: any HostAdvertiserProtocol,
-         pairingCode: PairingCode = .random()) {
+    init(displayProvider: any DisplayProviderProtocol, server: any HostServerProtocol, permissions: any HostPermissionsProtocol) {
         self.displayProvider = displayProvider
-        self.advertiser = advertiser
-        self.pairingCode = pairingCode
+        self.server = server
+        permissionChecker = permissions
     }
 
     var statusSymbol: String {
         if case .failed = advertising { return "display.trianglebadge.exclamationmark" }
-        return "display"
+        return client == nil ? "display" : "display.and.arrow.down"
     }
 
     var statusText: String {
+        if let client { return "\(client.name) is connected" }
         switch advertising {
-        case .starting: "Starting…"
-        case let .advertising(name): "Waiting for an iPhone or iPad · visible as \(name)"
-        case let .failed(message): "Not visible on the network: \(message)"
+        case .starting: return "Starting…"
+        case let .advertising(name): return "Waiting for an iPhone or iPad · visible as \(name)"
+        case let .failed(message): return "Not visible on the network: \(message)"
         }
     }
 
-    /// Follows displays and advertising until the app quits; returns early only when both streams end (mocks).
+    /// Follows the server and displays until the app quits; returns early only when both streams end (mocks).
     func start() async {
         guard !isStarted else { return }
         isStarted = true
+        refreshPermissions()
         await withTaskGroup(of: Void.self) { group in
             group.addTask { await self.followDisplays() }
-            group.addTask { await self.followAdvertising() }
+            group.addTask { await self.followServer() }
         }
     }
 
-    func regeneratePairingCode() {
-        pairingCode = .random()
+    func cancelPairing() {
+        server.cancelPairing()
+    }
+
+    func disconnectClient() {
+        server.disconnectClient()
+    }
+
+    func forgetDevice(_ id: String) {
+        server.forgetDevice(id: id)
+    }
+
+    /// Re-read when the menu opens: the user may have just granted access in System Settings.
+    func refreshPermissions() {
+        permissions = permissionChecker.current()
+    }
+
+    func requestScreenCapture() {
+        permissionChecker.requestScreenCapture()
+        refreshPermissions()
+    }
+
+    func requestInputControl() {
+        permissionChecker.requestInputControl()
+        refreshPermissions()
     }
 
     func handle(_ action: MirageAction) {
         switch action {
-        case .regeneratePairingCode: regeneratePairingCode()
+        case .cancelPairing: cancelPairing()
+        case .disconnect: disconnectClient()
         default: break
         }
     }
@@ -65,21 +94,29 @@ final class HostViewModel {
         }
     }
 
-    private func followAdvertising() async {
-        for await state in advertiser.advertise() {
-            advertising = state
+    private func followServer() async {
+        for await event in server.run() {
+            switch event {
+            case let .advertising(state): advertising = state
+            case let .pairing(request): pairingRequest = request
+            case let .client(client): self.client = client
+            case let .trustedDevices(devices): trustedDevices = devices.sorted { $0.pairedAt > $1.pairedAt }
+            }
         }
     }
 }
 
 extension HostViewModel {
     static func mock() -> HostViewModel {
-        HostViewModel(displayProvider: MockDisplayProvider(), advertiser: MockHostAdvertiser(), pairingCode: MockData.pairingCode)
+        HostViewModel(displayProvider: MockDisplayProvider(), server: MockHostServer(), permissions: MockPermissions())
     }
 
     #if os(macOS)
     static func live() -> HostViewModel {
-        HostViewModel(displayProvider: SystemDisplayProvider(), advertiser: BonjourHostAdvertiser())
+        let displays = SystemDisplayProvider()
+        let permissions = SystemPermissions()
+        let server = HostServer(services: .live(displays: SystemDisplayProvider(), permissions: permissions))
+        return HostViewModel(displayProvider: displays, server: server, permissions: permissions)
     }
     #endif
 }

@@ -1,0 +1,107 @@
+// Views/Client/Stream/StreamSurface.swift
+// Mirage
+//
+// A display's live stream, with its outline and name until the first frame arrives.
+
+import MirageKit
+import SwiftUI
+
+struct StreamSurface: View {
+    let display: DisplayInfo
+    let role: StreamKey.Role
+    var isInteractive = false
+    var showsKeyboard = false
+    @Environment(ClientViewModel.self) private var client
+    @State private var hasPicture = false
+
+    var body: some View {
+        ZStack {
+            if !hasPicture { DisplayPlaceholder(display: display, isWaiting: channel != nil) }
+            #if os(iOS)
+            if let channel {
+                StreamViewRepresentable(channel: channel, display: display, isInteractive: isInteractive, showsKeyboard: showsKeyboard,
+                                        usesTouchMode: client.usesTouchMode, hasPicture: $hasPicture)
+                    .opacity(hasPicture ? 1 : 0)
+            }
+            #endif
+        }
+        .onChange(of: channel) { hasPicture = false }
+    }
+
+    private var channel: UInt8? {
+        client.channel(for: display.id, role: role)
+    }
+}
+
+/// Where a display's stream draws, at the right aspect ratio, while there's no picture yet.
+struct DisplayPlaceholder: View {
+    let display: DisplayInfo
+    var isWaiting = false
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous)
+            .fill(Theme.surface)
+            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous).strokeBorder(Theme.border))
+            .overlay {
+                VStack(spacing: Theme.Spacing.xs) {
+                    if isWaiting { ProgressView().padding(.bottom, Theme.Spacing.xs) }
+                    Text(display.name).font(.cardTitle).foregroundStyle(Theme.textPrimary)
+                    Text("\(display.resolutionDescription) · \(display.refreshRate) Hz")
+                        .font(.monoCaption)
+                        .foregroundStyle(Theme.textSecondary)
+                }
+            }
+            .aspectRatio(display.aspectRatio, contentMode: .fit)
+    }
+}
+
+#if os(iOS)
+private struct StreamViewRepresentable: UIViewRepresentable {
+    let channel: UInt8
+    let display: DisplayInfo
+    let isInteractive: Bool
+    let showsKeyboard: Bool
+    let usesTouchMode: Bool
+    @Binding var hasPicture: Bool
+    @Environment(ClientViewModel.self) private var client
+
+    final class Coordinator {
+        var channel: UInt8?
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIView(context: Context) -> StreamView {
+        let view = StreamView()
+        view.send = { [weak client] in client?.sendInput($0) }
+        view.switchDisplay = { [weak client] offset in
+            if offset > 0 { client?.selectNextDisplay() } else { client?.selectPreviousDisplay() }
+        }
+        return view
+    }
+
+    func updateUIView(_ view: StreamView, context: Context) {
+        view.displayID = display.id
+        view.isInteractive = isInteractive
+        view.usesTouchMode = usesTouchMode
+        if display.aspectRatio > 0 { view.contentAspect = display.aspectRatio }
+        view.setSoftKeyboardVisible(showsKeyboard)
+        let binding = $hasPicture
+        view.renderer.onSizeChange = { [weak view] size in
+            guard size.height > 0 else { return }
+            view?.contentAspect = size.width / size.height
+            binding.wrappedValue = true
+        }
+        if context.coordinator.channel != channel {
+            context.coordinator.channel = channel
+            client.attach(view.renderer, to: channel)
+        }
+    }
+
+    static func dismantleUIView(_ view: StreamView, coordinator: Coordinator) {
+        view.releaseKeys()
+        view.stopMomentum()
+        view.renderer.onSizeChange = nil
+    }
+}
+#endif

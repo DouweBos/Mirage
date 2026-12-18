@@ -1,7 +1,8 @@
 // Views/Client/ClientViewModel.swift
 // Mirage
 //
-// The client's state: the Macs on the network, pairing, and which display it shows.
+// The client's state: the Macs on the network, pairing, the session and its reconnects. Streams and options
+// live in ClientViewModel+Streams.swift.
 
 import Foundation
 import MirageKit
@@ -12,29 +13,51 @@ import Observation
 final class ClientViewModel {
     enum Phase: Equatable {
         case browsing
-        case pairing(HostEndpoint)
         case connecting(HostEndpoint)
+        case pairing(HostEndpoint)
         case connected(HostEndpoint)
+        case reconnecting(HostEndpoint)
     }
 
     private(set) var hosts: [HostEndpoint] = []
     private(set) var phase: Phase = .browsing
-    private(set) var displays: [DisplayInfo] = []
-    private(set) var selectedDisplayID: UInt32?
-    private(set) var showsAllDisplays = false
     private(set) var errorMessage: String?
+    /// A transient message from the Mac, shown over the stream.
+    private(set) var notice: String?
+    var hostInfo: HostInfo?
+    var displays: [DisplayInfo] = []
+    var selectedDisplayID: UInt32?
+    var showsAllDisplays = false
+    var subscriptions: [StreamKey: UInt8] = [:]
+    var streamsAudio: Bool
+    var usesTouchMode: Bool
+    var matchesDeviceResolution: Bool
+    var externalScreenSize: CGSize?
 
+    @ObservationIgnored let connection: any HostConnectionProtocol
+    @ObservationIgnored let router: VideoRouter
+    @ObservationIgnored let defaults: UserDefaults
+    @ObservationIgnored var nextChannel: UInt8 = 0
+    @ObservationIgnored var requestedVirtualDisplay = false
     @ObservationIgnored private let browser: any HostBrowserProtocol
-    @ObservationIgnored private let connection: any HostConnectionProtocol
-    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let clipboard: any ClipboardProtocol
+    @ObservationIgnored private var foundHosts: [HostEndpoint] = []
     @ObservationIgnored private var pendingAction: MirageAction?
+    @ObservationIgnored private var sessionTasks: [Task<Void, Never>] = []
+    @ObservationIgnored private var suspendedHost: HostEndpoint?
+    @ObservationIgnored private var didAutoConnect = false
 
-    init(browser: any HostBrowserProtocol, connection: any HostConnectionProtocol, defaults: UserDefaults = .standard,
-         launchAction: MirageAction? = nil) {
+    init(browser: any HostBrowserProtocol, connection: any HostConnectionProtocol, clipboard: any ClipboardProtocol,
+         router: VideoRouter = VideoRouter(), defaults: UserDefaults = .standard, launchAction: MirageAction? = nil) {
         self.browser = browser
         self.connection = connection
+        self.clipboard = clipboard
+        self.router = router
         self.defaults = defaults
-        self.pendingAction = launchAction
+        pendingAction = launchAction
+        streamsAudio = defaults.bool(forKey: MiragePreferences.Key.streamsAudio)
+        usesTouchMode = defaults.bool(forKey: MiragePreferences.Key.usesTouchMode)
+        matchesDeviceResolution = defaults.bool(forKey: MiragePreferences.Key.matchesDeviceResolution)
     }
 
     var isConnected: Bool {
@@ -42,82 +65,94 @@ final class ClientViewModel {
         return false
     }
 
+    var connectedHost: HostEndpoint? {
+        switch phase {
+        case let .connected(host), let .reconnecting(host): host
+        default: nil
+        }
+    }
+
     var selectedDisplay: DisplayInfo? {
         displays.first { $0.id == selectedDisplayID }
     }
 
-    private var trustedHostIDs: Set<String> {
-        get { Set(defaults.stringArray(forKey: MiragePreferences.Key.trustedHostIDs) ?? []) }
-        set { defaults.set(newValue.sorted(), forKey: MiragePreferences.Key.trustedHostIDs) }
-    }
-
     func start() async {
+        mergeHosts()
         for await found in browser.hostUpdates() {
-            let trusted = trustedHostIDs
-            hosts = found.map { host in
-                var host = host
-                host.isPaired = trusted.contains(host.id)
-                return host
-            }
-            if let action = pendingAction, !hosts.isEmpty {
-                pendingAction = nil
-                await handle(action)
-            }
+            foundHosts = found
+            mergeHosts()
+            await afterHostsChanged()
         }
     }
 
-    /// A trusted Mac connects straight away; a new one asks for the code shown on it first.
+    /// A paired Mac connects straight away; a new one asks for the code it shows once the connection is up.
     func connect(to host: HostEndpoint) async {
         errorMessage = nil
-        if host.isPaired {
-            await establish(host)
-        } else {
-            phase = .pairing(host)
+        phase = .connecting(host)
+        if !host.isOnline, host.isPaired { connection.wake(host) }
+        do {
+            await apply(try await connection.connect(to: host), host: host)
+        } catch {
+            fail(error)
         }
     }
 
-    func submitPairingCode(_ code: String) async {
-        guard case let .pairing(host) = phase else { return }
+    func submitPairingCode(_ text: String) async {
+        guard case let .pairing(host) = phase, let code = PairingCode(text) else { return }
         do {
-            try await connection.pair(with: host, code: code)
-            trustedHostIDs.insert(host.id)
-            hosts = hosts.map { var host2 = $0; if $0.id == host.id { host2.isPaired = true }; return host2 }
             var paired = host
             paired.isPaired = true
-            await establish(paired)
+            await apply(try await connection.pair(code: code), host: paired)
+            mergeHosts()
         } catch {
-            errorMessage = error.localizedDescription
+            // The Mac shows a fresh code for the next try; reconnecting gets the session it belongs to.
+            let message = error.localizedDescription
+            await connect(to: host)
+            errorMessage = message
         }
     }
 
     func cancelPairing() {
-        if case .pairing = phase { phase = .browsing }
+        guard case .pairing = phase else { return }
+        connection.disconnect()
+        phase = .browsing
         errorMessage = nil
-    }
-
-    func selectDisplay(_ id: UInt32) {
-        selectedDisplayID = id
-        showsAllDisplays = false
-    }
-
-    func selectNextDisplay() { stepDisplay(by: 1) }
-
-    func selectPreviousDisplay() { stepDisplay(by: -1) }
-
-    func toggleAllDisplays() {
-        showsAllDisplays.toggle()
     }
 
     func disconnect() {
-        connection.disconnect()
-        displays = []
-        selectedDisplayID = nil
-        showsAllDisplays = false
+        suspendedHost = nil
+        endSession()
         phase = .browsing
     }
 
-    func dismissError() {
-        errorMessage = nil
+    func wake(_ host: HostEndpoint) {
+        connection.wake(host)
+        notice = "Sent a wake-up to \(host.name)."
+    }
+
+    func forget(_ host: HostEndpoint) {
+        connection.forget(hostID: host.id)
+        if defaults.string(forKey: MiragePreferences.Key.lastHostID) == host.id {
+            defaults.removeObject(forKey: MiragePreferences.Key.lastHostID)
+        }
+        mergeHosts()
+    }
+
+    func dismissError() { errorMessage = nil }
+    func dismissNotice() { notice = nil }
+
+    /// iOS suspends the app in the background, which ends the connection anyway; leave cleanly and come back.
+    func sceneDidEnterBackground() {
+        guard let host = connectedHost else { return }
+        suspendedHost = host
+        endSession()
+        phase = .browsing
+    }
+
+    func sceneDidBecomeActive() async {
+        guard let host = suspendedHost else { return }
+        suspendedHost = nil
+        await connect(to: hosts.first { $0.id == host.id } ?? host)
     }
 
     func handle(_ action: MirageAction) async {
@@ -127,37 +162,146 @@ final class ClientViewModel {
         case .previousDisplay: selectPreviousDisplay()
         case .toggleAllDisplays: toggleAllDisplays()
         case .disconnect: disconnect()
-        case .regeneratePairingCode: break
+        case .cancelPairing: cancelPairing()
         }
     }
 
-    private func establish(_ host: HostEndpoint) async {
-        phase = .connecting(host)
-        do {
-            displays = try await connection.connect(to: host)
+    // MARK: Session
+
+    private func apply(_ stage: ConnectStage, host: HostEndpoint) async {
+        switch stage {
+        case .needsCode:
+            phase = .pairing(host)
+            if let code = LaunchOptions.pairingCode, errorMessage == nil { await submitPairingCode(code.digits) }
+        case let .ready(info, displays):
+            beginSession(host: host, info: info, displays: displays)
+        }
+    }
+
+    private func beginSession(host: HostEndpoint, info: HostInfo, displays: [DisplayInfo]) {
+        var host = host
+        host.isPaired = true
+        hostInfo = info
+        subscriptions = [:]
+        self.displays = displays
+        if selectedDisplayID.map({ id in !displays.contains { $0.id == id } }) ?? true {
             selectedDisplayID = (displays.first(where: \.isMain) ?? displays.first)?.id
-            phase = .connected(host)
-        } catch {
-            errorMessage = error.localizedDescription
-            phase = .browsing
+        }
+        phase = .connected(host)
+        defaults.set(host.id, forKey: MiragePreferences.Key.lastHostID)
+        let events = connection.events()
+        sessionTasks.forEach { $0.cancel() }
+        sessionTasks = [
+            Task { [weak self] in
+                for await event in events { self?.handle(event) }
+            },
+            Task { [weak self, clipboard] in
+                for await item in clipboard.changes() { self?.connection.send(.clipboard(item)) }
+            }
+        ]
+        if streamsAudio { connection.send(.setAudio(enabled: true)) }
+        requestedVirtualDisplay = false
+        if matchesDeviceResolution { requestVirtualDisplay() }
+        updateSubscriptions()
+    }
+
+    private func handle(_ event: SessionEvent) {
+        switch event {
+        case let .displays(list): displaysChanged(list)
+        case .streamStarted: break
+        case let .streamEnded(channel): subscriptions = subscriptions.filter { $0.value != channel }
+        case let .notice(text): notice = text
+        case let .clipboard(item): clipboard.write(item)
+        case let .closed(reason): sessionClosed(unexpectedly: reason != nil)
         }
     }
 
-    private func stepDisplay(by offset: Int) {
-        guard isConnected, !displays.isEmpty else { return }
-        let index = displays.firstIndex { $0.id == selectedDisplayID } ?? 0
-        let next = (index + offset + displays.count) % displays.count
-        selectDisplay(displays[next].id)
+    private func sessionClosed(unexpectedly: Bool) {
+        guard let host = connectedHost else { return }
+        sessionTasks.forEach { $0.cancel() }
+        sessionTasks = []
+        subscriptions = [:]
+        if unexpectedly {
+            Task { await reconnect(to: host) }
+        } else {
+            phase = .browsing
+            errorMessage = notice ?? "\(host.name) ended the session."
+            notice = nil
+        }
+    }
+
+    /// Wi-Fi hiccups and sleeping Macs come back within seconds; retry with backoff before giving up.
+    private func reconnect(to host: HostEndpoint) async {
+        phase = .reconnecting(host)
+        if !(hosts.first { $0.id == host.id }?.isOnline ?? false) { connection.wake(host) }
+        for delay in [0.5, 1, 2, 4, 8, 8] {
+            try? await Task.sleep(for: .seconds(delay))
+            guard case .reconnecting = phase else { return }
+            let target = hosts.first { $0.id == host.id } ?? host
+            if let stage = try? await connection.connect(to: target) {
+                await apply(stage, host: target)
+                return
+            }
+        }
+        phase = .browsing
+        errorMessage = MirageError.hostUnreachable(name: host.name).localizedDescription
+    }
+
+    private func endSession() {
+        sessionTasks.forEach { $0.cancel() }
+        sessionTasks = []
+        subscriptions = [:]
+        connection.disconnect()
+        displays = []
+        hostInfo = nil
+        showsAllDisplays = false
+    }
+
+    private func fail(_ error: Error) {
+        connection.disconnect()
+        errorMessage = error.localizedDescription
+        phase = .browsing
+    }
+
+    // MARK: Hosts
+
+    private func mergeHosts() {
+        let paired = connection.pairedHosts
+        var merged = foundHosts.map { found -> HostEndpoint in
+            guard let known = paired.first(where: { $0.id == found.id }) else { return found }
+            var host = found
+            host.isPaired = true
+            host.macAddresses = known.macAddresses
+            host.lastAddress = known.lastAddress
+            return host
+        }
+        merged += paired.filter { known in !foundHosts.contains { $0.id == known.id } }
+        hosts = merged
+    }
+
+    private func afterHostsChanged() async {
+        if let action = pendingAction, !hosts.isEmpty {
+            pendingAction = nil
+            await handle(action)
+            return
+        }
+        // Open straight into the last Mac, the way a second screen should.
+        guard !didAutoConnect, case .browsing = phase, let lastID = defaults.string(forKey: MiragePreferences.Key.lastHostID),
+              let host = hosts.first(where: { $0.id == lastID && $0.isOnline && $0.isPaired }) else { return }
+        didAutoConnect = true
+        await connect(to: host)
     }
 }
 
 extension ClientViewModel {
     static func live() -> ClientViewModel {
-        ClientViewModel(browser: BonjourHostBrowser(), connection: UnimplementedHostConnection(), launchAction: LaunchOptions.action)
+        let router = VideoRouter()
+        return ClientViewModel(browser: BonjourHostBrowser(), connection: LiveHostConnection(router: router, audio: AudioPlayer()),
+                               clipboard: SystemClipboard(), router: router, launchAction: LaunchOptions.action)
     }
 
     static func mock(defaults: UserDefaults = .standard) -> ClientViewModel {
-        ClientViewModel(browser: MockHostBrowser(), connection: MockHostConnection(), defaults: defaults,
+        ClientViewModel(browser: MockHostBrowser(), connection: MockHostConnection(), clipboard: MockClipboard(), defaults: defaults,
                         launchAction: LaunchOptions.action)
     }
 }

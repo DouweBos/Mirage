@@ -9,7 +9,14 @@ enum MiragePreferences {
     nonisolated enum Key {
         static let appearance = "appearance"
         static let receivesBetaUpdates = "receivesBetaUpdates"
-        static let trustedHostIDs = "trustedHostIDs"
+        /// Macs this iPhone or iPad paired with.
+        static let pairedHosts = "pairedHosts"
+        /// iPhones and iPads this Mac paired with.
+        static let trustedClients = "trustedClients"
+        static let lastHostID = "lastHostID"
+        static let streamsAudio = "streamsAudio"
+        static let usesTouchMode = "usesTouchMode"
+        static let matchesDeviceResolution = "matchesDeviceResolution"
     }
 
     /// Whether Sparkle offers beta builds on top of stable ones.

@@ -1,0 +1,248 @@
+// Domain/Client/LiveHostConnection.swift
+// Mirage
+//
+// The client's session with a Mac: connect, handshake, pair if needed, then route control, video and audio.
+
+import Foundation
+import MirageKit
+import Network
+
+final class LiveHostConnection: HostConnectionProtocol {
+    private let router: VideoRouter
+    private let audio: AudioPlayer
+    private let identity: DeviceIdentity
+    private let trust = TrustStore(key: MiragePreferences.Key.pairedHosts)
+    private var connection: FramedConnection?
+    private var handshake: HandshakeResult?
+    private var inbox: [Result<Frame, Error>] = []
+    private var waiter: CheckedContinuation<Frame, Error>?
+    private var isStreaming = false
+    private var lastNotice: String?
+    private var continuation: AsyncStream<SessionEvent>.Continuation?
+    private var stream: AsyncStream<SessionEvent>?
+
+    init(router: VideoRouter, audio: AudioPlayer, identity: DeviceIdentity = KeychainIdentityStore().identity()) {
+        self.router = router
+        self.audio = audio
+        self.identity = identity
+    }
+
+    var pairedHosts: [HostEndpoint] {
+        trust.peers.map {
+            HostEndpoint(id: $0.id, name: $0.name, isPaired: true, macAddresses: $0.macAddresses, lastAddress: $0.lastAddress)
+        }
+    }
+
+    func connect(to host: HostEndpoint) async throws -> ConnectStage {
+        disconnect()
+        let endpoint: NWEndpoint
+        if let service = host.serviceName {
+            endpoint = .service(name: service, type: MirageService.bonjourType, domain: "local.", interface: nil)
+        } else if let address = host.lastAddress {
+            endpoint = .hostPort(host: NWEndpoint.Host(address), port: NWEndpoint.Port(rawValue: MirageService.port)!)
+        } else {
+            throw MirageError.hostUnreachable(name: host.name)
+        }
+        let framed = FramedConnection(endpoint: endpoint, label: "client")
+        connection = framed
+        (stream, continuation) = AsyncStream.makeStream(of: SessionEvent.self)
+        let router = router, audio = audio
+        framed.start { [weak self] event in
+            // Media stays off the main actor; only control messages hop over.
+            if case let .frame(frame) = event {
+                if frame.kind == .video, let packet = try? VideoPacket(decoding: frame.payload) { router.deliver(packet); return }
+                if frame.kind == .audio, let packet = try? AudioPacket(decoding: frame.payload) { audio.play(packet); return }
+            }
+            DispatchQueue.main.async { self?.receive(event, from: framed) }
+        }
+        do {
+            return try await authenticate(framed, host: host)
+        } catch {
+            disconnect()
+            throw error
+        }
+    }
+
+    func pair(code: PairingCode) async throws -> ConnectStage {
+        guard let handshake, let connection else { throw MirageError.unexpectedFrame }
+        do {
+            var pairing = ClientPairing(code: code, sessionID: handshake.sessionID)
+            connection.send(pairing.start())
+            var isComplete = false
+            while !isComplete {
+                let message = try await nextMessage(timeout: .seconds(10))
+                if case .goodbye = message { throw lastNotice.map(MirageError.rejected) ?? MirageError.pairingRejected }
+                if case let .notice(text) = message { lastNotice = text; continue }
+                let outcome = try pairing.receive(message)
+                outcome.replies.forEach(connection.send)
+                isComplete = outcome.isComplete
+            }
+            trust.trust(TrustedPeer(publicKey: handshake.peerIdentityKey, name: handshake.peerName, pairedAt: Date()))
+            return try await finishSetup(connection)
+        } catch {
+            disconnect()
+            throw error
+        }
+    }
+
+    func events() -> AsyncStream<SessionEvent> {
+        stream ?? AsyncStream { $0.finish() }
+    }
+
+    func send(_ message: WireMessage) {
+        connection?.send(message)
+    }
+
+    func disconnect() {
+        router.setKeyframeRequester(nil)
+        audio.stop()
+        if let connection {
+            connection.send(.goodbye)
+            connection.finish()
+        }
+        connection = nil
+        handshake = nil
+        isStreaming = false
+        lastNotice = nil
+        inbox = []
+        waiter?.resume(throwing: CancellationError())
+        waiter = nil
+        continuation?.finish()
+        continuation = nil
+    }
+
+    func forget(hostID: String) {
+        trust.remove(fingerprint: hostID)
+    }
+
+    /// Sends the magic packet by broadcast and to the last known address; a Bonjour sleep proxy also wakes on connect.
+    func wake(_ host: HostEndpoint) {
+        let packets = host.macAddresses.compactMap(WakeOnLAN.magicPacket(macAddress:))
+        guard !packets.isEmpty else { return }
+        let targets = ["255.255.255.255"] + (host.lastAddress.map { [$0] } ?? [])
+        for target in targets {
+            let udp = NWConnection(host: NWEndpoint.Host(target), port: 9, using: .udp)
+            udp.start(queue: .global(qos: .utility))
+            for packet in packets { udp.send(content: packet, completion: .idempotent) }
+            DispatchQueue.global().asyncAfter(deadline: .now() + 2) { udp.cancel() }
+        }
+    }
+
+    // MARK: Setup
+
+    private func authenticate(_ framed: FramedConnection, host: HostEndpoint) async throws -> ConnectStage {
+        var exchange = ClientHandshake(identity: identity, deviceName: DeviceProfile.current().deviceName,
+                                       trustsHostKey: { [trust] in trust.trusts($0) })
+        framed.send(.handshake(try exchange.hello()))
+        let reply = try await nextFrame(timeout: .seconds(10))
+        guard reply.kind == .handshake else { throw MirageError.unexpectedFrame }
+        let (reveal, result) = try exchange.receive(hostHelloData: reply.payload)
+        // Bonjour said which key this Mac has; a different one means an impostor or a reset Mac.
+        if host.isPaired, result.peerFingerprint != host.id { throw MirageError.handshakeFailed }
+        framed.send(.handshake(reveal))
+        framed.secure(with: result.channel)
+        handshake = result
+        return result.needsPairing ? .needsCode : try await finishSetup(framed)
+    }
+
+    private func finishSetup(_ framed: FramedConnection) async throws -> ConnectStage {
+        framed.send(.hello(DeviceProfile.current()))
+        var info: HostInfo?
+        var displays: [DisplayInfo]?
+        var notices: [String] = []
+        while info == nil || displays == nil {
+            switch try await nextMessage(timeout: .seconds(10)) {
+            case let .welcome(welcome): info = welcome
+            case let .displays(list): displays = list
+            case let .notice(text): notices.append(text)
+            case let .ping(sentAt): framed.send(.pong(sentAt: sentAt))
+            case .goodbye: throw MirageError.rejected(notices.last ?? "The Mac closed the connection.")
+            default: break
+            }
+        }
+        if let handshake, let info {
+            let address = framed.remoteAddress
+            trust.update(fingerprint: handshake.peerFingerprint) { peer in
+                peer.name = info.hostName
+                peer.macAddresses = info.macAddresses
+                if let address { peer.lastAddress = address }
+            }
+        }
+        isStreaming = true
+        router.setKeyframeRequester { [weak framed] channel in framed?.send(.requestKeyframe(channel: channel)) }
+        notices.forEach { continuation?.yield(.notice($0)) }
+        return .ready(info!, displays!)
+    }
+
+    private func nextMessage(timeout: Duration) async throws -> WireMessage {
+        try await nextFrame(timeout: timeout).message()
+    }
+
+    private func nextFrame(timeout: Duration) async throws -> Frame {
+        if !inbox.isEmpty { return try inbox.removeFirst().get() }
+        let timer = Task { [weak self] in
+            try? await Task.sleep(for: timeout)
+            guard !Task.isCancelled, let self, let waiter else { return }
+            self.waiter = nil
+            waiter.resume(throwing: MirageError.rejected("The Mac didn't answer in time."))
+        }
+        defer { timer.cancel() }
+        return try await withCheckedThrowingContinuation { waiter = $0 }
+    }
+
+    // MARK: Receiving
+
+    private func receive(_ event: FramedConnection.Event, from framed: FramedConnection) {
+        guard framed === connection else { return }
+        switch event {
+        case .ready:
+            break
+        case let .frame(frame):
+            if isStreaming {
+                route(frame)
+            } else if let waiter {
+                self.waiter = nil
+                waiter.resume(returning: frame)
+            } else {
+                inbox.append(.success(frame))
+            }
+        case let .closed(error):
+            let reason = error.map { _ in "Lost the connection to the Mac." }
+            if let waiter {
+                self.waiter = nil
+                waiter.resume(throwing: lastNotice.map(MirageError.rejected) ?? MirageError.rejected(reason ?? "The Mac closed the connection."))
+            } else if !isStreaming {
+                inbox.append(.failure(MirageError.rejected(lastNotice ?? reason ?? "The Mac closed the connection.")))
+            }
+            continuation?.yield(.closed(reason))
+            continuation?.finish()
+            continuation = nil
+            connection = nil
+            isStreaming = false
+        }
+    }
+
+    private func route(_ frame: Frame) {
+        guard let message = try? frame.message() else { return }
+        switch message {
+        case let .displays(displays): continuation?.yield(.displays(displays))
+        case let .streamStarted(description): continuation?.yield(.streamStarted(description))
+        case let .streamEnded(channel, reason):
+            continuation?.yield(.streamEnded(channel: channel))
+            if let reason { continuation?.yield(.notice(reason)) }
+        case let .notice(text):
+            lastNotice = text
+            continuation?.yield(.notice(text))
+        case let .clipboard(item): continuation?.yield(.clipboard(item))
+        case let .ping(sentAt): connection?.send(.pong(sentAt: sentAt))
+        case .goodbye:
+            continuation?.yield(.closed(nil))
+            continuation?.finish()
+            continuation = nil
+            isStreaming = false
+            connection?.cancel()
+            connection = nil
+        default: break
+        }
+    }
+}

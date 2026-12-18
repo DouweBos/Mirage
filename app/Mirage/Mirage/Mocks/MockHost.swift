@@ -1,7 +1,7 @@
 // Mocks/MockHost.swift
 // Mirage
 //
-// Fixture Macs and displays for previews, tests and `-MirageMockHost YES`.
+// Fixture Macs, displays and devices for previews, tests and `-MirageMockHost YES`.
 
 import Foundation
 import MirageKit
@@ -15,8 +15,17 @@ enum MockData {
     ]
 
     static let hosts = [
-        HostEndpoint(id: "Studio Mac", name: "Studio Mac"),
-        HostEndpoint(id: "MacBook Pro", name: "MacBook Pro")
+        HostEndpoint(id: "a1b2c3d4e5f60718", name: "Studio Mac", serviceName: "Studio Mac"),
+        HostEndpoint(id: "0918f7e6d5c4b3a2", name: "MacBook Pro", serviceName: "MacBook Pro")
+    ]
+
+    static let hostInfo = HostInfo(hostName: "Studio Mac", macAddresses: ["3c:22:fb:00:00:01"], canCaptureScreen: true,
+                                   canControlInput: true)
+
+    static let pairingRequest = PairingRequest(id: UUID(), deviceName: "iPad Pro", code: pairingCode)
+
+    static let trustedDevices = [
+        TrustedPeer(publicKey: Data(repeating: 1, count: 32), name: "iPhone", pairedAt: Date(timeIntervalSince1970: 1_780_000_000))
     ]
 }
 
@@ -28,15 +37,34 @@ final class MockDisplayProvider: DisplayProviderProtocol {
     }
 }
 
-final class MockHostAdvertiser: HostAdvertiserProtocol {
-    var states: [AdvertisingState] = [.starting, .advertising(name: "Studio Mac")]
+final class MockHostServer: HostServerProtocol {
+    var events: [HostServerEvent] = [
+        .advertising(.starting), .advertising(.advertising(name: "Studio Mac")),
+        .trustedDevices(MockData.trustedDevices), .pairing(MockData.pairingRequest)
+    ]
+    private(set) var cancelledPairings = 0
+    private(set) var disconnects = 0
+    private(set) var forgotten: [String] = []
 
-    func advertise() -> AsyncStream<AdvertisingState> {
+    func run() -> AsyncStream<HostServerEvent> {
         AsyncStream { continuation in
-            states.forEach { continuation.yield($0) }
+            events.forEach { continuation.yield($0) }
             continuation.finish()
         }
     }
+
+    func cancelPairing() { cancelledPairings += 1 }
+    func disconnectClient() { disconnects += 1 }
+    func forgetDevice(id: String) { forgotten.append(id) }
+}
+
+final class MockPermissions: HostPermissionsProtocol {
+    var permissions = HostPermissions(canCaptureScreen: true, canControlInput: true)
+    private(set) var requests: [String] = []
+
+    func current() -> HostPermissions { permissions }
+    func requestScreenCapture() { requests.append("screen"); permissions.canCaptureScreen = true }
+    func requestInputControl() { requests.append("input"); permissions.canControlInput = true }
 }
 
 final class MockHostBrowser: HostBrowserProtocol {
@@ -47,24 +75,57 @@ final class MockHostBrowser: HostBrowserProtocol {
     }
 }
 
+/// Accepts `MockData.pairingCode` and reports the fixture displays; records what the client sends.
 final class MockHostConnection: HostConnectionProtocol {
     var code = MockData.pairingCode
     var displays = MockData.displays
     var failsToConnect = false
-    private(set) var pairedHostIDs: [String] = []
+    var pairedHosts: [HostEndpoint] = []
+    private(set) var sent: [WireMessage] = []
     private(set) var disconnectCount = 0
+    private(set) var woken: [String] = []
+    private var pendingHost: HostEndpoint?
+    private var continuation: AsyncStream<SessionEvent>.Continuation?
 
-    func pair(with host: HostEndpoint, code attempt: String) async throws {
-        guard code.matches(attempt) else { throw MirageError.pairingRejected }
-        pairedHostIDs.append(host.id)
-    }
-
-    func connect(to host: HostEndpoint) async throws -> [DisplayInfo] {
+    func connect(to host: HostEndpoint) async throws -> ConnectStage {
         if failsToConnect { throw MirageError.hostUnreachable(name: host.name) }
-        return displays
+        guard pairedHosts.contains(where: { $0.id == host.id }) else {
+            pendingHost = host
+            return .needsCode
+        }
+        return .ready(MockData.hostInfo, displays)
     }
+
+    func pair(code attempt: PairingCode) async throws -> ConnectStage {
+        guard code == attempt, var host = pendingHost else { throw MirageError.pairingRejected }
+        host.isPaired = true
+        pairedHosts.append(host)
+        return .ready(MockData.hostInfo, displays)
+    }
+
+    func events() -> AsyncStream<SessionEvent> {
+        AsyncStream { self.continuation = $0 }
+    }
+
+    /// Lets tests play the Mac's side.
+    func emit(_ event: SessionEvent) {
+        continuation?.yield(event)
+    }
+
+    func send(_ message: WireMessage) { sent.append(message) }
 
     func disconnect() {
         disconnectCount += 1
+        continuation?.finish()
     }
+
+    func forget(hostID: String) { pairedHosts.removeAll { $0.id == hostID } }
+    func wake(_ host: HostEndpoint) { woken.append(host.id) }
+}
+
+final class MockClipboard: ClipboardProtocol {
+    private(set) var written: [ClipboardItem] = []
+
+    func changes() -> AsyncStream<ClipboardItem> { AsyncStream { $0.finish() } }
+    func write(_ item: ClipboardItem) { written.append(item) }
 }

@@ -35,7 +35,8 @@ final class SystemDisplayProvider: DisplayProviderProtocol {
                 pixelHeight: mode?.pixelHeight ?? CGDisplayPixelsHigh(id),
                 // Built-in panels report 0 Hz.
                 refreshRate: refreshRate > 0 ? refreshRate : 60,
-                isMain: CGDisplayIsMain(id) != 0
+                isMain: CGDisplayIsMain(id) != 0,
+                isVirtual: VirtualDisplayManager.isVirtual(id)
             )
         }
     }

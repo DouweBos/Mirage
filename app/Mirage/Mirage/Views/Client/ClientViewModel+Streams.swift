@@ -1,0 +1,152 @@
+// Views/Client/ClientViewModel+Streams.swift
+// Mirage
+//
+// Which displays stream on which channels, input, and the session's options.
+
+import Foundation
+import MirageKit
+
+/// One stream the client wants: a display in a role. Each gets its own channel and encoder on the Mac.
+struct StreamKey: Hashable {
+    enum Role: Hashable { case main, thumbnail, external }
+
+    let displayID: UInt32
+    let role: Role
+}
+
+extension ClientViewModel {
+    func selectDisplay(_ id: UInt32) {
+        selectedDisplayID = id
+        showsAllDisplays = false
+        updateSubscriptions()
+    }
+
+    func selectNextDisplay() { stepDisplay(by: 1) }
+
+    func selectPreviousDisplay() { stepDisplay(by: -1) }
+
+    func toggleAllDisplays() {
+        guard isConnected else { return }
+        showsAllDisplays.toggle()
+        updateSubscriptions()
+    }
+
+    /// The channel a view shows for this display and role, once subscribed.
+    func channel(for displayID: UInt32, role: StreamKey.Role) -> UInt8? {
+        subscriptions[StreamKey(displayID: displayID, role: role)]
+    }
+
+    func attach(_ renderer: VideoRenderer, to channel: UInt8) {
+        router.attach(renderer, to: channel)
+    }
+
+    func detach(_ renderer: VideoRenderer) {
+        router.detach(renderer)
+    }
+
+    func sendInput(_ event: InputEvent) {
+        guard isConnected else { return }
+        connection.send(.input(event))
+    }
+
+    func setStreamsAudio(_ enabled: Bool) {
+        streamsAudio = enabled
+        defaults.set(enabled, forKey: MiragePreferences.Key.streamsAudio)
+        if isConnected { connection.send(.setAudio(enabled: enabled)) }
+    }
+
+    func setUsesTouchMode(_ enabled: Bool) {
+        usesTouchMode = enabled
+        defaults.set(enabled, forKey: MiragePreferences.Key.usesTouchMode)
+    }
+
+    /// Adds a Mac display at this device's exact resolution, or removes it.
+    func setMatchesDeviceResolution(_ enabled: Bool) {
+        matchesDeviceResolution = enabled
+        defaults.set(enabled, forKey: MiragePreferences.Key.matchesDeviceResolution)
+        guard isConnected else { return }
+        if enabled {
+            requestVirtualDisplay()
+        } else {
+            requestedVirtualDisplay = false
+            connection.send(.releaseVirtualDisplay)
+        }
+    }
+
+    /// An external monitor on the iPad shows the next display, or the same one when there's only one.
+    func externalScreenChanged(_ size: CGSize?) {
+        externalScreenSize = size
+        updateSubscriptions()
+    }
+
+    var externalDisplayID: UInt32? {
+        guard externalScreenSize != nil, !displays.isEmpty else { return nil }
+        let others = displays.filter { $0.id != selectedDisplayID }
+        return (others.first ?? displays.first)?.id
+    }
+
+    func requestVirtualDisplay() {
+        let profile = DeviceProfile.current()
+        requestedVirtualDisplay = true
+        connection.send(.requestVirtualDisplay(VirtualDisplayRequest(
+            pixelWidth: profile.screenPixelWidth, pixelHeight: profile.screenPixelHeight, scale: profile.screenScale,
+            refreshRate: min(profile.maxFramesPerSecond, 120))))
+    }
+
+    func displaysChanged(_ list: [DisplayInfo]) {
+        let previous = Set(displays.map(\.id))
+        displays = list
+        // The virtual display just appeared: that's the one the user asked to see.
+        if requestedVirtualDisplay, let virtual = list.first(where: { $0.isVirtual && !previous.contains($0.id) }) {
+            selectedDisplayID = virtual.id
+            showsAllDisplays = false
+        } else if selectedDisplayID.map({ id in !list.contains { $0.id == id } }) ?? true {
+            selectedDisplayID = (list.first(where: \.isMain) ?? list.first)?.id
+        }
+        updateSubscriptions()
+    }
+
+    /// Subscribes what's on screen now and unsubscribes the rest, so the Mac only encodes what's watched.
+    func updateSubscriptions() {
+        guard isConnected else { return }
+        var wanted: [StreamKey] = []
+        if showsAllDisplays {
+            wanted += displays.map { StreamKey(displayID: $0.id, role: .thumbnail) }
+        } else if let id = selectedDisplayID {
+            wanted.append(StreamKey(displayID: id, role: .main))
+        }
+        if let id = externalDisplayID { wanted.append(StreamKey(displayID: id, role: .external)) }
+
+        for (key, channel) in subscriptions where !wanted.contains(key) {
+            connection.send(.unsubscribe(channel: channel))
+            subscriptions[key] = nil
+        }
+        let profile = DeviceProfile.current()
+        for key in wanted where subscriptions[key] == nil {
+            let channel = allocateChannel()
+            let box: (Int, Int) = switch key.role {
+            case .main: (profile.screenPixelWidth, profile.screenPixelHeight)
+            case .thumbnail: (960, 600)
+            case .external: (Int(externalScreenSize?.width ?? 3840), Int(externalScreenSize?.height ?? 2160))
+            }
+            subscriptions[key] = channel
+            connection.send(.subscribe(StreamRequest(channel: channel, displayID: key.displayID, maxPixelWidth: box.0,
+                                                     maxPixelHeight: box.1, maxFramesPerSecond: profile.maxFramesPerSecond,
+                                                     isThumbnail: key.role == .thumbnail)))
+        }
+    }
+
+    /// A fresh channel per subscription, so stray packets from an old stream never reach a new view.
+    private func allocateChannel() -> UInt8 {
+        let used = Set(subscriptions.values)
+        repeat { nextChannel &+= 1 } while used.contains(nextChannel)
+        return nextChannel
+    }
+
+    private func stepDisplay(by offset: Int) {
+        guard isConnected, !displays.isEmpty else { return }
+        let index = displays.firstIndex { $0.id == selectedDisplayID } ?? 0
+        let next = (index + offset + displays.count) % displays.count
+        selectDisplay(displays[next].id)
+    }
+}

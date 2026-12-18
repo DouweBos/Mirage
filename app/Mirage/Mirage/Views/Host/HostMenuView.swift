@@ -15,13 +15,21 @@ struct HostMenuView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.md) {
             header
-            pairingCard
+            if !host.permissions.isComplete { PermissionsCard() }
+            if let request = host.pairingRequest {
+                PairingCodeCard(request: request, cancel: host.cancelPairing)
+            } else if let client = host.client {
+                ConnectedClientCard(client: client, disconnect: host.disconnectClient)
+            } else {
+                pairingHint
+            }
             displaysCard
             footer
         }
         .padding(Theme.Spacing.md)
         .frame(width: 320)
         .background(Theme.background)
+        .onAppear(perform: host.refreshPermissions)
     }
 
     private var header: some View {
@@ -39,28 +47,13 @@ struct HostMenuView: View {
         }
     }
 
-    private var pairingCard: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            Text("Pairing code").font(.sectionLabel).foregroundStyle(Theme.textSecondary)
-            HStack {
-                Text(host.pairingCode.description)
-                    .font(.pairingCode)
-                    .foregroundStyle(Theme.textPrimary)
-                    .textSelection(.enabled)
-                Spacer()
-                Button(action: host.regeneratePairingCode) {
-                    Image(systemName: "arrow.clockwise")
-                }
-                .buttonStyle(.borderless)
-                .help("New code")
-                .accessibilityLabel("New pairing code")
-            }
-            Text("Enter this code on your iPhone or iPad the first time it connects.")
-                .font(.caption)
-                .foregroundStyle(Theme.textSecondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card(padding: Theme.Spacing.md)
+    private var pairingHint: some View {
+        Label("To add an iPhone or iPad, open Mirage on it and choose this Mac. A code appears here.",
+              systemImage: "lock.shield")
+            .font(.caption)
+            .foregroundStyle(Theme.textSecondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .card(padding: Theme.Spacing.md)
     }
 
     private var displaysCard: some View {

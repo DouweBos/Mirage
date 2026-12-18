@@ -10,7 +10,8 @@ struct MirageApp: App {
     #if os(macOS)
     @NSApplicationDelegateAdaptor(HostAppDelegate.self) private var appDelegate
     #else
-    @State private var client = LaunchOptions.usesMockHost ? ClientViewModel.mock() : ClientViewModel.live()
+    @UIApplicationDelegateAdaptor(ClientAppDelegate.self) private var appDelegate
+    private var client: ClientViewModel { appDelegate.client }
     #endif
     @AppStorage(MiragePreferences.Key.appearance) private var appearance = AppAppearance.system.rawValue
 

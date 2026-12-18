@@ -29,6 +29,7 @@ struct SettingsSections: View {
             }
         }
         #if os(macOS)
+        TrustedDevicesSection()
         LoginItemSection()
         UpdatesSection()
         #endif
@@ -39,5 +40,6 @@ struct SettingsSections: View {
     SettingsView()
     #if os(macOS)
         .environment(AppUpdater())
+        .environment(HostViewModel.mock())
     #endif
 }

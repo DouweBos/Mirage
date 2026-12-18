@@ -7,11 +7,12 @@ import Foundation
 
 enum MirageAction: String, CaseIterable {
     // Host (macOS)
-    case regeneratePairingCode
+    case cancelPairing
     // Client (iPhone and iPad)
     case connectFirstHost
     case nextDisplay
     case previousDisplay
     case toggleAllDisplays
+    /// The host disconnects its client; the client disconnects from its Mac.
     case disconnect
 }

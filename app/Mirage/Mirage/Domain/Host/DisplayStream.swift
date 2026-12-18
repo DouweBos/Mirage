@@ -1,0 +1,221 @@
+// Domain/Host/DisplayStream.swift
+// Mirage
+//
+// One display streamed on one channel: capture, encode, send, and adapt to the network every couple of seconds.
+
+#if os(macOS)
+import CoreMedia
+import MirageKit
+
+final class DisplayStream {
+    let displayID: UInt32
+    private let request: StreamRequest
+    private let display: DisplayInfo
+    private let pipeline: StreamPipeline
+    private let source: any FrameSource
+    private var settings: StreamSettings
+    private let policy: BitratePolicy
+    private var samples: [Double] = []
+    private var isStopped = false
+
+    init(request: StreamRequest, display: DisplayInfo, codec: VideoPacket.Codec, connection: FramedConnection, usesTestPattern: Bool) {
+        self.request = request
+        self.display = display
+        displayID = display.id
+        let framesPerSecond = request.isThumbnail ? 15 : min(request.maxFramesPerSecond, max(display.refreshRate, 60), 120)
+        settings = StreamSettings(codec: codec == .hevc ? .hevc : .h264, framesPerSecond: framesPerSecond)
+        policy = BitratePolicy(targetFramesPerSecond: framesPerSecond)
+        source = usesTestPattern ? TestPatternSource() : ScreenCaptureSource(displayID: display.id)
+        pipeline = StreamPipeline(channel: request.channel, codec: codec, connection: connection)
+        settings.bitrate = initialBitrate
+    }
+
+    /// Roughly 0.1 bit per pixel per frame, enough for crisp text on HEVC; thumbnails stay small.
+    private var initialBitrate: Int {
+        let size = frameSize
+        if request.isThumbnail { return 1_500_000 }
+        let estimate = Double(size.width * size.height * settings.framesPerSecond) * (settings.codec == .hevc ? 0.08 : 0.12)
+        return min(policy.maximumBitrate, max(policy.minimumBitrate, Int(estimate)))
+    }
+
+    private var frameSize: (width: Int, height: Int) {
+        StreamGeometry.fit(width: display.pixelWidth, height: display.pixelHeight, maxWidth: request.maxPixelWidth,
+                           maxHeight: request.maxPixelHeight, scale: settings.resolutionScale)
+    }
+
+    private var configuration: FrameSourceConfiguration {
+        let size = frameSize
+        return FrameSourceConfiguration(width: size.width, height: size.height, framesPerSecond: settings.framesPerSecond)
+    }
+
+    func start(onStarted: @escaping (StreamDescription) -> Void, onFailure: @escaping (String) -> Void) {
+        let configuration = configuration
+        let pipeline = pipeline
+        Task {
+            do {
+                try pipeline.configure(configuration, bitrate: settings.bitrate)
+                try await source.start(configuration, frames: { pipeline.push($0, time: $1) }, stopped: { message in
+                    Task { @MainActor in onFailure(message) }
+                })
+                guard !isStopped else { await source.stop(); return }
+                onStarted(StreamDescription(channel: request.channel, displayID: displayID, pixelWidth: configuration.width,
+                                            pixelHeight: configuration.height, framesPerSecond: configuration.framesPerSecond))
+            } catch {
+                onFailure(Self.describe(error))
+            }
+        }
+    }
+
+    func stop() {
+        isStopped = true
+        pipeline.invalidate()
+        let source = source
+        Task { await source.stop() }
+    }
+
+    func requestKeyframe() {
+        pipeline.requestKeyframe()
+    }
+
+    /// Called once per ping; every second one feeds the bitrate policy.
+    func adapt(roundTripMilliseconds: Double) {
+        guard !request.isThumbnail, !isStopped else { return }
+        samples.append(roundTripMilliseconds)
+        guard samples.count >= 2 else { return }
+        let sample = NetworkSample(roundTripMilliseconds: samples.max() ?? 0, lossRate: pipeline.takeDropRate())
+        samples = []
+        let next = policy.adjust(settings, for: sample)
+        guard next != settings else { return }
+        let resized = next.resolutionScale != settings.resolutionScale || next.framesPerSecond != settings.framesPerSecond
+        settings = next
+        let configuration = configuration
+        let pipeline = pipeline
+        let source = source
+        Task {
+            if resized {
+                try? pipeline.configure(configuration, bitrate: next.bitrate)
+                try? await source.update(configuration)
+            } else {
+                pipeline.update(bitrate: next.bitrate, framesPerSecond: next.framesPerSecond)
+            }
+        }
+    }
+
+    private static func describe(_ error: Error) -> String {
+        if (error as NSError).domain == "com.apple.ScreenCaptureKit.SCStreamErrorDomain" {
+            return "Mirage Host can't record the screen. Allow Screen Recording for it in System Settings on the Mac."
+        }
+        return error.localizedDescription
+    }
+}
+
+/// The hot path, off the main actor: frames in from capture, packets out to the connection.
+nonisolated final class StreamPipeline: @unchecked Sendable {
+    private let channel: UInt8
+    private let codec: VideoPacket.Codec
+    private let connection: FramedConnection
+    private let lock = NSLock()
+    private var encoder: VideoEncoder?
+    private var bitrate = 0
+    private var sequence: UInt32 = 0
+    private var wantsKeyframe = true
+    private var lastFrame: (CVPixelBuffer, CMTime)?
+    private var framesSeen = 0
+    private var framesDropped = 0
+
+    init(channel: UInt8, codec: VideoPacket.Codec, connection: FramedConnection) {
+        self.channel = channel
+        self.codec = codec
+        self.connection = connection
+    }
+
+    /// A new size needs a new encoder; the first frame after it is a keyframe.
+    func configure(_ configuration: FrameSourceConfiguration, bitrate: Int) throws {
+        let current = lock.withLock { encoder }
+        if let current, current.width == configuration.width, current.height == configuration.height {
+            update(bitrate: bitrate, framesPerSecond: configuration.framesPerSecond)
+            return
+        }
+        let channel = channel, codec = codec, connection = connection
+        let (width, height) = (configuration.width, configuration.height)
+        let encoder = try VideoEncoder(codec: codec, width: width, height: height, framesPerSecond: configuration.framesPerSecond,
+                                       bitrate: bitrate) { [weak self] output in
+            guard let self else { return }
+            let packet = VideoPacket(channel: channel, codec: codec, isKeyframe: output.isKeyframe, sequence: nextSequence(),
+                                     timestamp: UInt64(max(0, output.timestamp.seconds) * 1_000_000), width: UInt16(width),
+                                     height: UInt16(height), parameterSets: output.parameterSets, data: output.data)
+            connection.send(Frame(kind: .video, payload: packet.encoded()))
+        }
+        lock.withLock {
+            self.encoder = encoder
+            self.bitrate = bitrate
+            wantsKeyframe = true
+            lastFrame = nil
+        }
+    }
+
+    func update(bitrate: Int, framesPerSecond: Int) {
+        let encoder = lock.withLock {
+            self.bitrate = bitrate
+            return self.encoder
+        }
+        encoder?.update(framesPerSecond: framesPerSecond, bitrate: bitrate)
+    }
+
+    func push(_ pixelBuffer: CVPixelBuffer, time: CMTime) {
+        lock.lock()
+        guard let encoder else { lock.unlock(); return }
+        framesSeen += 1
+        // Skip frames before encoding, never after: dropping encoded frames would break the frames that reference them.
+        let maxBacklog = max(256 * 1024, bitrate / 8 / 15)
+        if connection.backlog > maxBacklog {
+            framesDropped += 1
+            lock.unlock()
+            return
+        }
+        // Frames from a resized capture arrive briefly after reconfiguring; the encoder can't take them.
+        guard CVPixelBufferGetWidth(pixelBuffer) == encoder.width, CVPixelBufferGetHeight(pixelBuffer) == encoder.height else {
+            lock.unlock()
+            return
+        }
+        let forceKeyframe = wantsKeyframe
+        wantsKeyframe = false
+        lastFrame = (pixelBuffer, time)
+        lock.unlock()
+        encoder.encode(pixelBuffer, time: time, forceKeyframe: forceKeyframe)
+    }
+
+    /// A still screen sends no frames, so a keyframe request re-encodes the last one.
+    func requestKeyframe() {
+        lock.lock()
+        guard let encoder, let (buffer, time) = lastFrame else {
+            wantsKeyframe = true
+            lock.unlock()
+            return
+        }
+        lock.unlock()
+        encoder.encode(buffer, time: CMTimeAdd(time, CMTime(value: 1, timescale: 1000)), forceKeyframe: true)
+    }
+
+    func takeDropRate() -> Double {
+        lock.withLock {
+            defer { framesSeen = 0; framesDropped = 0 }
+            return framesSeen == 0 ? 0 : Double(framesDropped) / Double(framesSeen)
+        }
+    }
+
+    func invalidate() {
+        lock.withLock {
+            encoder = nil
+            lastFrame = nil
+        }
+    }
+
+    private func nextSequence() -> UInt32 {
+        lock.withLock {
+            defer { sequence &+= 1 }
+            return sequence
+        }
+    }
+}
+#endif

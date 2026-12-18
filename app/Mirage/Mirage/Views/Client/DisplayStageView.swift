@@ -1,7 +1,7 @@
 // Views/Client/DisplayStageView.swift
 // Mirage
 //
-// A connected Mac: one display (or all of them) fills the screen, with a bar to switch.
+// A connected Mac: one display (or all of them) fills the screen, with a bar to switch and set options.
 
 import MirageKit
 import SwiftUI
@@ -9,41 +9,62 @@ import SwiftUI
 struct DisplayStageView: View {
     let host: HostEndpoint
     @Environment(ClientViewModel.self) private var client
+    @State private var showsKeyboard = false
 
     var body: some View {
         VStack(spacing: 0) {
-            DisplayStageBar(host: host)
+            DisplayStageBar(host: host, showsKeyboard: $showsKeyboard)
             Group {
                 if client.showsAllDisplays {
                     allDisplays
                 } else if let display = client.selectedDisplay {
-                    DisplaySurface(display: display)
-                        .padding(Theme.Spacing.lg)
+                    StreamSurface(display: display, role: .main, isInteractive: true, showsKeyboard: showsKeyboard)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay(alignment: .top) { noticeBanner }
         }
         .background(Theme.background)
-        // A long horizontal drag switches displays; short drags stay free for the stream's input.
-        .gesture(DragGesture(minimumDistance: 80).onEnded { value in
-            guard abs(value.translation.width) > abs(value.translation.height) else { return }
-            if value.translation.width < 0 { client.selectNextDisplay() } else { client.selectPreviousDisplay() }
-        })
+        #if os(iOS)
+        .statusBarHidden()
+        .persistentSystemOverlays(.hidden)
+        #endif
     }
 
     private var allDisplays: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: Theme.Spacing.lg)], spacing: Theme.Spacing.lg) {
-            ForEach(client.displays) { display in
-                Button { client.selectDisplay(display.id) } label: { DisplaySurface(display: display) }
+        ScrollView {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: Theme.Spacing.lg)], spacing: Theme.Spacing.lg) {
+                ForEach(client.displays) { display in
+                    Button { client.selectDisplay(display.id) } label: {
+                        VStack(spacing: Theme.Spacing.xs) {
+                            StreamSurface(display: display, role: .thumbnail)
+                                .allowsHitTesting(false)
+                            Text(display.name).font(.rowTitle).foregroundStyle(Theme.textPrimary)
+                        }
+                    }
                     .buttonStyle(.plain)
+                }
             }
+            .padding(Theme.Spacing.lg)
         }
-        .padding(Theme.Spacing.lg)
+    }
+
+    @ViewBuilder private var noticeBanner: some View {
+        if let notice = client.notice {
+            Banner(symbol: "info.circle.fill", message: notice, onDismiss: client.dismissNotice)
+                .frame(maxWidth: 520)
+                .padding(Theme.Spacing.md)
+                .task(id: notice) {
+                    try? await Task.sleep(for: .seconds(6))
+                    client.dismissNotice()
+                }
+        }
     }
 }
 
 private struct DisplayStageBar: View {
     let host: HostEndpoint
+    @Binding var showsKeyboard: Bool
     @Environment(ClientViewModel.self) private var client
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -66,6 +87,11 @@ private struct DisplayStageBar: View {
                 }
                 .accessibilityLabel(client.showsAllDisplays ? "Show one display" : "Show all displays")
             }
+            Button { showsKeyboard.toggle() } label: {
+                Image(systemName: showsKeyboard ? "keyboard.chevron.compact.down" : "keyboard")
+            }
+            .accessibilityLabel(showsKeyboard ? "Hide keyboard" : "Show keyboard")
+            optionsMenu
             Button(role: .destructive, action: client.disconnect) {
                 if isCompact { Image(systemName: "xmark.circle") } else { Text("Disconnect") }
             }
@@ -75,6 +101,23 @@ private struct DisplayStageBar: View {
         .padding(.vertical, Theme.Spacing.sm)
         .background(Theme.surface)
         .overlay(alignment: .bottom) { Divider() }
+    }
+
+    private var optionsMenu: some View {
+        Menu {
+            Toggle(isOn: Binding(get: { client.usesTouchMode }, set: client.setUsesTouchMode)) {
+                Label("Touch Mode", systemImage: "hand.point.up.left")
+            }
+            Toggle(isOn: Binding(get: { client.streamsAudio }, set: client.setStreamsAudio)) {
+                Label("Play Mac Sound", systemImage: "speaker.wave.2")
+            }
+            Toggle(isOn: Binding(get: { client.matchesDeviceResolution }, set: client.setMatchesDeviceResolution)) {
+                Label("Extra Display at This Resolution", systemImage: "rectangle.on.rectangle")
+            }
+        } label: {
+            Image(systemName: "slider.horizontal.3")
+        }
+        .accessibilityLabel("Options")
     }
 
     // A segmented control doesn't fit an iPhone's width; a menu does.
@@ -87,26 +130,6 @@ private struct DisplayStageBar: View {
         } else {
             picker.pickerStyle(.segmented).frame(maxWidth: 360)
         }
-    }
-}
-
-/// Where a display's stream will draw; until then, its outline at the right aspect ratio.
-private struct DisplaySurface: View {
-    let display: DisplayInfo
-
-    var body: some View {
-        RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous)
-            .fill(Theme.surface)
-            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous).strokeBorder(Theme.border))
-            .overlay {
-                VStack(spacing: Theme.Spacing.xs) {
-                    Text(display.name).font(.cardTitle).foregroundStyle(Theme.textPrimary)
-                    Text("\(display.resolutionDescription) · \(display.refreshRate) Hz")
-                        .font(.monoCaption)
-                        .foregroundStyle(Theme.textSecondary)
-                }
-            }
-            .aspectRatio(display.aspectRatio, contentMode: .fit)
     }
 }
 

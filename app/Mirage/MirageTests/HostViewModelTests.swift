@@ -8,31 +8,54 @@ import Testing
 
 @MainActor
 struct HostViewModelTests {
-    @Test func startFollowsDisplaysAndAdvertising() async {
+    @Test func startFollowsDisplaysAndTheServer() async {
         let host = HostViewModel.mock()
         await host.start()
         #expect(host.displays.map(\.id) == MockData.displays.map(\.id))
         #expect(host.displays.first?.isMain == true)
         #expect(host.advertising == .advertising(name: "Studio Mac"))
-        #expect(host.statusSymbol == "display")
+        #expect(host.pairingRequest?.code == MockData.pairingCode)
+        #expect(host.trustedDevices.count == 1)
     }
 
     @Test func failedAdvertisingShowsAWarning() async {
-        let advertiser = MockHostAdvertiser()
-        advertiser.states = [.starting, .failed("No network")]
-        let host = HostViewModel(displayProvider: MockDisplayProvider(), advertiser: advertiser)
+        let server = MockHostServer()
+        server.events = [.advertising(.starting), .advertising(.failed("No network"))]
+        let host = HostViewModel(displayProvider: MockDisplayProvider(), server: server, permissions: MockPermissions())
         await host.start()
         #expect(host.statusSymbol == "display.trianglebadge.exclamationmark")
         #expect(host.statusText.contains("No network"))
     }
 
-    @Test func regeneratingChangesTheCode() {
-        let host = HostViewModel.mock()
-        var generated: Set<String> = []
-        for _ in 0..<5 {
-            host.handle(.regeneratePairingCode)
-            generated.insert(host.pairingCode.digits)
-        }
-        #expect(generated.count > 1)
+    @Test func aConnectedClientShowsInTheStatus() async {
+        let server = MockHostServer()
+        server.events = [.advertising(.advertising(name: "Studio Mac")),
+                         .client(ConnectedClient(id: "1", name: "iPad Pro", streamCount: 1))]
+        let host = HostViewModel(displayProvider: MockDisplayProvider(), server: server, permissions: MockPermissions())
+        await host.start()
+        #expect(host.statusText == "iPad Pro is connected")
+        host.handle(.disconnect)
+        #expect(server.disconnects == 1)
+    }
+
+    @Test func actionsReachTheServer() {
+        let server = MockHostServer()
+        let host = HostViewModel(displayProvider: MockDisplayProvider(), server: server, permissions: MockPermissions())
+        host.handle(.cancelPairing)
+        host.forgetDevice("abc")
+        #expect(server.cancelledPairings == 1)
+        #expect(server.forgotten == ["abc"])
+    }
+
+    @Test func missingPermissionsCanBeRequested() {
+        let permissions = MockPermissions()
+        permissions.permissions = HostPermissions(canCaptureScreen: false, canControlInput: false)
+        let host = HostViewModel(displayProvider: MockDisplayProvider(), server: MockHostServer(), permissions: permissions)
+        host.refreshPermissions()
+        #expect(!host.permissions.isComplete)
+        host.requestScreenCapture()
+        host.requestInputControl()
+        #expect(host.permissions.isComplete)
+        #expect(permissions.requests == ["screen", "input"])
     }
 }
