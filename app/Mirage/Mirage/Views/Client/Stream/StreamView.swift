@@ -27,6 +27,8 @@ final class StreamView: UIView, UIKeyInput {
     var switchDisplay: (Int) -> Void = { _ in }
     /// ⌘V: the system's own paste, so reading the clipboard doesn't ask the user first.
     var onPaste: () -> Void = {}
+    /// Copies of files dropped on the stream, to send to the Mac.
+    var onDropFiles: ([URL]) -> Void = { _ in }
     /// A pinch ended: the zoom relative to fit, or `nil` at fit or fill.
     var onZoomChange: (CGFloat?) -> Void = { _ in }
     /// Called when a touch lands, so a split knows which pane to send the keyboard to.
@@ -94,6 +96,7 @@ final class StreamView: UIView, UIKeyInput {
             self?.contentAspect = size.width / size.height
         }
         installGestures()
+        installDrop()
     }
 
     @available(*, unavailable)

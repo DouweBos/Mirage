@@ -110,6 +110,7 @@ private struct StreamViewRepresentable: UIViewRepresentable {
             client?.focusDisplay(id)
         }
         view.onPaste = { [weak client] in client?.pasteFromDevice() }
+        view.onDropFiles = { [weak client] in client?.sendFiles($0) }
         view.onZoomChange = { [weak client, weak view] scale in
             guard let id = view?.displayID else { return }
             client?.rememberZoom(scale.map(Double.init), on: id)

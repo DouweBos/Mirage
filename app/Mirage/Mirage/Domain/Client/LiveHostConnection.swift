@@ -96,6 +96,28 @@ final class LiveHostConnection: HostConnectionProtocol {
         connection?.send(message)
     }
 
+    func sendFile(at url: URL, name: String) async throws {
+        guard let framed = connection else { throw MirageError.rejected("Not connected to a Mac.") }
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        let total = try handle.seekToEnd()
+        try handle.seek(toOffset: 0)
+        let transfer = UUID()
+        var offset: UInt64 = 0
+        repeat {
+            let data = try handle.read(upToCount: FileChunk.maximumLength) ?? Data()
+            // The file shrank while sending; what's left can't be trusted.
+            if data.isEmpty, offset < total { throw CocoaError(.fileReadCorruptFile) }
+            framed.send(.fileChunk(FileChunk(transfer: transfer, name: name, offset: offset, totalSize: total, data: data)))
+            offset += UInt64(data.count)
+            while framed.backlog > 4 * FileChunk.maximumLength {
+                guard connection === framed else { throw MirageError.rejected("Lost the connection to the Mac.") }
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            if offset < total, connection !== framed { throw MirageError.rejected("Lost the connection to the Mac.") }
+        } while offset < total
+    }
+
     func disconnect() {
         router.setKeyframeRequester(nil)
         audio.stop()

@@ -176,6 +176,8 @@ final class ClientViewModel {
     func dismissError() { errorMessage = nil }
     func dismissNotice() { notice = nil }
 
+    func show(notice text: String) { notice = text }
+
     /// iOS suspends the app in the background, which ends the connection anyway; leave cleanly and come back.
     func sceneDidEnterBackground() {
         guard let host = connectedHost else { return }

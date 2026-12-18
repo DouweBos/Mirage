@@ -5,6 +5,7 @@
 
 import MirageKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct StageControls: View {
     let host: HostEndpoint
@@ -12,6 +13,7 @@ struct StageControls: View {
     let onHide: () -> Void
     @Environment(ClientViewModel.self) private var client
     @Namespace private var selection
+    @State private var picksFile = false
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     private var isCompact: Bool { sizeClass == .compact }
@@ -146,12 +148,20 @@ struct StageControls: View {
             Toggle(isOn: Binding(get: { client.followsFocus }, set: client.setFollowsFocus)) {
                 Label("Follow Focused Window", systemImage: "macwindow.on.rectangle")
             }
+            Divider()
+            Button { picksFile = true } label: {
+                Label("Send File to Mac…", systemImage: "square.and.arrow.up.on.square")
+            }
         } label: {
             GlassIcon(symbol: "slider.horizontal.3")
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
         .accessibilityLabel("Options")
+        .fileImporter(isPresented: $picksFile, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
+            guard case let .success(urls) = result else { return }
+            client.sendFiles(urls.compactMap { try? OutgoingFile.copy($0) })
+        }
     }
 }
 

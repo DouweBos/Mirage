@@ -88,6 +88,7 @@ final class MockHostConnection: HostConnectionProtocol {
     var hangs = false
     var pairedHosts: [HostEndpoint] = []
     private(set) var sent: [WireMessage] = []
+    private(set) var sentFiles: [String] = []
     private(set) var disconnectCount = 0
     private(set) var woken: [String] = []
     private var pendingHost: HostEndpoint?
@@ -120,6 +121,8 @@ final class MockHostConnection: HostConnectionProtocol {
     }
 
     func send(_ message: WireMessage) { sent.append(message) }
+
+    func sendFile(at url: URL, name: String) async throws { sentFiles.append(name) }
 
     func disconnect() {
         disconnectCount += 1

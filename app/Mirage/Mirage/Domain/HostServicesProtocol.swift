@@ -97,6 +97,8 @@ protocol HostConnectionProtocol: AnyObject {
     /// The current session's events, until it closes.
     func events() -> AsyncStream<SessionEvent>
     func send(_ message: WireMessage)
+    /// Sends a file in pieces, waiting while the connection is backed up so video keeps flowing.
+    func sendFile(at url: URL, name: String) async throws
     func disconnect()
     func forget(hostID: String)
     func wake(_ host: HostEndpoint)

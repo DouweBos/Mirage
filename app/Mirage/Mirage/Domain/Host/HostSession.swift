@@ -34,6 +34,7 @@ final class HostSession {
     private var pingTask: Task<Void, Never>?
     private var pointerTask: Task<Void, Never>?
     private var followTask: Task<Void, Never>?
+    private let files = FileReceiver()
     private var displays: [DisplayInfo] = []
     /// Read on the network queue, where input is injected without waiting for the main actor.
     private let acceptsInput = LockedFlag()
@@ -197,10 +198,23 @@ final class HostSession {
         case let .input(event): services.input.post(event)
         case .setAudio, .setCurtain: applySetting(message)
         case .requestVirtualDisplay, .releaseVirtualDisplay, .moveFocusedWindow, .followFocus: handleVirtualDisplay(message)
-        case let .clipboard(item): services.clipboard.write(item)
+        case .clipboard, .fileChunk: receiveTransfer(message)
         case .ping, .pong: handleTiming(message)
         case .goodbye: tearDown()
         default: throw MirageError.unexpectedFrame
+        }
+    }
+
+    private func receiveTransfer(_ message: WireMessage) {
+        switch message {
+        case let .clipboard(item): services.clipboard.write(item)
+        case let .fileChunk(chunk):
+            do {
+                if let saved = try files.receive(chunk) { send(.notice("Saved \(saved.lastPathComponent) to Downloads on the Mac.")) }
+            } catch {
+                send(.notice("Couldn't save \(chunk.name) on the Mac."))
+            }
+        default: break
         }
     }
 
@@ -350,6 +364,7 @@ final class HostSession {
         pingTask?.cancel()
         pointerTask?.cancel()
         followTask?.cancel()
+        files.cancelAll()
         streams.values.forEach { $0.stop() }
         streams = [:]
         audio?.stop()

@@ -134,6 +134,23 @@ extension ClientViewModel {
         if isConnected { connection.send(.setCurtain(drawn: hides)) }
     }
 
+    /// Files dropped on a stream or picked from Files go to the Mac's Downloads; `urls` are copies this removes after.
+    func sendFiles(_ urls: [URL]) {
+        guard isConnected, !urls.isEmpty else { return }
+        Task {
+            for url in urls {
+                let name = url.lastPathComponent
+                show(notice: "Sending \(name) to the Mac…")
+                do {
+                    try await connection.sendFile(at: url, name: name)
+                } catch {
+                    show(notice: "Couldn't send \(name) to the Mac.")
+                }
+                OutgoingFile.discard(url)
+            }
+        }
+    }
+
     /// Follows the Mac's focus onto this device's own display, which it turns on.
     func setFollowsFocus(_ enabled: Bool) {
         followsFocus = enabled

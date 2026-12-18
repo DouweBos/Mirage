@@ -26,6 +26,8 @@ public nonisolated enum WireMessage: Codable, Hashable, Sendable {
     case releaseVirtualDisplay
     /// Moves the Mac's focused window onto the client's own display (made for the request if missing), filling it.
     case moveFocusedWindow(VirtualDisplayRequest)
+    /// A piece of a file dropped on the client, saved to the Mac's Downloads once all of it has arrived.
+    case fileChunk(FileChunk)
     /// Keeps moving whichever window has focus onto the client's own display; nil stops.
     case followFocus(VirtualDisplayRequest?)
 
@@ -118,6 +120,27 @@ public nonisolated struct StreamDescription: Codable, Hashable, Sendable {
         self.pixelHeight = pixelHeight
         self.framesPerSecond = framesPerSecond
     }
+}
+
+/// Files go in pieces small enough not to hold up video; the last piece ends at `totalSize`.
+public nonisolated struct FileChunk: Codable, Hashable, Sendable {
+    public static let maximumLength = 1 << 20
+
+    public var transfer: UUID
+    public var name: String
+    public var offset: UInt64
+    public var totalSize: UInt64
+    public var data: Data
+
+    public init(transfer: UUID, name: String, offset: UInt64, totalSize: UInt64, data: Data) {
+        self.transfer = transfer
+        self.name = name
+        self.offset = offset
+        self.totalSize = totalSize
+        self.data = data
+    }
+
+    public var isLast: Bool { offset + UInt64(data.count) >= totalSize }
 }
 
 public nonisolated struct VirtualDisplayRequest: Codable, Hashable, Sendable {
