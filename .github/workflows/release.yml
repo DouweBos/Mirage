@@ -1,0 +1,178 @@
+name: Release
+
+# Ships Mirage Host (GitHub release + Sparkle appcast) and the iPad app (TestFlight) from one run: both legs
+# build in parallel with the same version (from the changesets) and build number (the run number). Nothing is
+# tagged, committed or published until both have passed.
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: "Release channel"
+        type: choice
+        options:
+          - beta
+          - production
+        default: beta
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  CHANNEL: ${{ inputs.channel }}
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 60
+    if: github.ref == 'refs/heads/main'
+    strategy:
+      # One failed leg cancels the other: there is no half release.
+      fail-fast: true
+      matrix:
+        platform: [mac, ios]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Select newest Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_2[6-9]*.app 2>/dev/null | sort -V | tail -1)
+          [ -n "$XCODE" ] || { echo "No Xcode 26+ on this runner"; ls /Applications | grep Xcode; exit 1; }
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+
+      # Apps depend on the packages by tag, so a tag whose packages don't build must never be made. Release and both
+      # architectures, as the archive builds them, with the compiler's own output.
+      - name: Build the packages
+        if: matrix.platform == 'mac'
+        run: swift build -c release --arch arm64 --arch x86_64
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+
+      - name: Create build keychain
+        env:
+          MATCH_KEYCHAIN_PASSWORD: ${{ secrets.MATCH_KEYCHAIN_PASSWORD }}
+        run: |
+          security create-keychain -p "$MATCH_KEYCHAIN_PASSWORD" build.keychain
+          security set-keychain-settings -lut 21600 build.keychain
+          security unlock-keychain -p "$MATCH_KEYCHAIN_PASSWORD" build.keychain
+          security list-keychains -d user -s build.keychain $(security list-keychains -d user | tr -d '"')
+          security default-keychain -s build.keychain
+
+      - name: Encode match git auth
+        env:
+          MATCH_GIT_PAT: ${{ secrets.MATCH_GIT_PAT }}
+        run: |
+          AUTH=$(printf '%s' "x-access-token:${MATCH_GIT_PAT}" | base64 | tr -d '\n')
+          echo "::add-mask::$AUTH"
+          echo "MATCH_GIT_BASIC_AUTHORIZATION=$AUTH" >> "$GITHUB_ENV"
+
+      - name: Build
+        env:
+          MATCH_GIT_URL: ${{ secrets.MATCH_GIT_URL }}
+          MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+          MATCH_KEYCHAIN_NAME: build.keychain
+          MATCH_KEYCHAIN_PASSWORD: ${{ secrets.MATCH_KEYCHAIN_PASSWORD }}
+          # Notarization (Mac) and TestFlight (iPad).
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_API_KEY_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_CONTENT: ${{ secrets.APP_STORE_CONNECT_API_KEY_CONTENT }}
+          # The Mac leg signs the appcast; the iPad leg never sees the key.
+          SPARKLE_PRIVATE_KEY: ${{ matrix.platform == 'mac' && secrets.SPARKLE_PRIVATE_KEY || '' }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
+          FASTLANE_SKIP_UPDATE_CHECK: "1"
+          FASTLANE_HIDE_CHANGELOG: "1"
+          # Reading build settings resolves Swift packages first; fastlane's 3s default times out on a cold runner.
+          FASTLANE_XCODEBUILD_SETTINGS_TIMEOUT: "120"
+          FASTLANE_XCODEBUILD_SETTINGS_RETRIES: "4"
+          CI: "true"
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          if [ "$PLATFORM" = "mac" ]; then
+            bundle exec fastlane mac release channel:"$CHANNEL" publish:false allow_dirty:true
+            # The publish job uploads these once both legs have passed.
+            mkdir -p release-dist
+            while IFS= read -r asset; do [ -n "$asset" ] && cp "$asset" release-dist/; done < release-assets.txt
+          else
+            bundle exec fastlane ios testflight channel:"$CHANNEL"
+          fi
+
+      - name: Keep the Mac release assets
+        if: matrix.platform == 'mac'
+        uses: actions/upload-artifact@v4
+        with:
+          name: mac-release
+          path: release-dist/
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: [build]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: macos-26
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # A production release commits CHANGELOG.md and the consumed changesets back to main.
+      - name: Set git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+
+      - name: Fetch the Mac release assets
+        uses: actions/download-artifact@v4
+        with:
+          name: mac-release
+          path: release-dist
+
+      - name: Publish
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
+          FASTLANE_SKIP_UPDATE_CHECK: "1"
+          FASTLANE_HIDE_CHANGELOG: "1"
+          CI: "true"
+        run: bundle exec fastlane mac publish channel:"$CHANNEL"
+
+      # The assets now live on the release; the run's copies only cost Actions storage.
+      - name: Delete the run's artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts" -q '.artifacts[].id' \
+            | xargs -I{} gh api -X DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/{}"
+
+      # Refreshes houwert.dev/mirage's changelog; its sync workflow commits and redeploys. Skipped when the
+      # token (a fine-grained PAT with Actions: read and write on DouweBos/houwert.dev) isn't set.
+      - name: Notify houwert.dev
+        if: inputs.channel == 'production'
+        env:
+          GH_TOKEN: ${{ secrets.WEBSITE_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "WEBSITE_DISPATCH_TOKEN not set; skipping"; exit 0; fi
+          VERSION=$(sed -n 's/^## \([0-9][0-9.]*\)$/\1/p' CHANGELOG.md | head -1)
+          gh api repos/DouweBos/houwert.dev/dispatches --method POST -f event_type=upstream-release \
+            -F "client_payload[product]=mirage" -F "client_payload[version]=${VERSION}"
