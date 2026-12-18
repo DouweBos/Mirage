@@ -53,7 +53,7 @@ final class ClientViewModel {
     @ObservationIgnored var nextChannel: UInt8 = 0
     @ObservationIgnored var requestedVirtualDisplay = false
     @ObservationIgnored private let browser: any HostBrowserProtocol
-    @ObservationIgnored private let clipboard: any ClipboardProtocol
+    @ObservationIgnored let clipboard: any ClipboardProtocol
     @ObservationIgnored private var foundHosts: [HostEndpoint] = []
     @ObservationIgnored private var pendingAction: MirageAction?
     @ObservationIgnored private var sessionTasks: [Task<Void, Never>] = []

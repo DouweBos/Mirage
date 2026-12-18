@@ -132,9 +132,11 @@ final class MockHostConnection: HostConnectionProtocol {
 
 final class MockClipboard: ClipboardProtocol {
     private(set) var written: [ClipboardItem] = []
+    var contents: ClipboardItem?
 
     func changes() -> AsyncStream<ClipboardItem> { AsyncStream { $0.finish() } }
     func write(_ item: ClipboardItem) { written.append(item) }
+    func read() -> ClipboardItem? { contents }
 }
 
 final class MockSnapshotStore: SnapshotStoreProtocol {

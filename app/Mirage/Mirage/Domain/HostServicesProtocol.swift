@@ -111,6 +111,9 @@ protocol SnapshotStoreProtocol: AnyObject {
 
 /// The system pasteboard, watched for copies and written with what the other side copied.
 protocol ClipboardProtocol: AnyObject {
+    /// Copies made on this device, as they happen; where reading would ask the user (iOS), none.
     func changes() -> AsyncStream<ClipboardItem>
     func write(_ item: ClipboardItem)
+    /// What's on the clipboard now; only for a paste the user asked for.
+    func read() -> ClipboardItem?
 }

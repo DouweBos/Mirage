@@ -56,6 +56,19 @@ extension ClientViewModel {
         router.detach(sampler)
     }
 
+    /// ⌘V on this device: the Mac gets this device's clipboard first, then pastes it.
+    func pasteFromDevice() {
+        guard isConnected else { return }
+        if let item = clipboard.read() { connection.send(.clipboard(item)) }
+        Task { [weak self] in
+            // The Mac injects keys ahead of its main queue, where the clipboard lands; give that a moment.
+            try? await Task.sleep(for: .milliseconds(120))
+            let vKey: UInt16 = 0x09
+            self?.sendInput(.key(keyCode: vKey, isDown: true, modifiers: .command))
+            self?.sendInput(.key(keyCode: vKey, isDown: false, modifiers: .command))
+        }
+    }
+
     func sendInput(_ event: InputEvent) {
         guard isConnected else { return }
         connection.send(.input(event))

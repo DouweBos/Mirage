@@ -1,8 +1,8 @@
 // Domain/Network/SystemClipboard.swift
 // Mirage
 //
-// The system pasteboard on either platform. Neither offers a change notification that works across apps,
-// so it checks the change count twice a second, which is cheap and never reads content until it changed.
+// The system pasteboard on either platform. The Mac's has no change notification that works across apps, so it
+// checks the change count twice a second. iOS asks the user before every read, so there it reads only on paste.
 
 import Foundation
 import MirageKit
@@ -16,7 +16,11 @@ final class SystemClipboard: ClipboardProtocol {
     private var lastChangeCount = -1
 
     func changes() -> AsyncStream<ClipboardItem> {
-        AsyncStream { continuation in
+        #if os(iOS)
+        // Watching would mean reading, and every read shows the "Allow Paste" prompt.
+        return AsyncStream { _ in }
+        #else
+        return AsyncStream { continuation in
             lastChangeCount = Self.changeCount
             let task = Task { [weak self] in
                 while !Task.isCancelled {
@@ -28,6 +32,11 @@ final class SystemClipboard: ClipboardProtocol {
             }
             continuation.onTermination = { _ in task.cancel() }
         }
+        #endif
+    }
+
+    func read() -> ClipboardItem? {
+        Self.read()
     }
 
     func write(_ item: ClipboardItem) {

@@ -109,6 +109,7 @@ private struct StreamViewRepresentable: UIViewRepresentable {
             guard let id = view?.displayID else { return }
             client?.focusDisplay(id)
         }
+        view.onPaste = { [weak client] in client?.pasteFromDevice() }
         view.crossEdge = { [weak client, weak view] edge, position in
             guard let id = view?.displayID else { return }
             client?.crossEdge(from: id, edge: edge, at: position)

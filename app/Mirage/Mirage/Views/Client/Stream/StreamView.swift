@@ -21,6 +21,8 @@ final class StreamView: UIView, UIKeyInput {
     var send: (InputEvent) -> Void = { _ in }
     /// Three-finger swipes switch displays: +1 next, -1 previous.
     var switchDisplay: (Int) -> Void = { _ in }
+    /// ⌘V: the system's own paste, so reading the clipboard doesn't ask the user first.
+    var onPaste: () -> Void = {}
     /// Called when a touch lands, so a split knows which pane to send the keyboard to.
     var onActivate: () -> Void = {}
     /// Whether this view takes the keyboard when it appears; a split's other pane doesn't.
@@ -182,10 +184,29 @@ final class StreamView: UIView, UIKeyInput {
     /// Sends the key as the Mac key it is; not passing it on keeps it from also arriving as typed text.
     private func handle(_ press: UIPress, isDown: Bool) -> Bool {
         guard isInteractive, let key = press.key, let code = MacKeyCode.fromHIDUsage(key.keyCode.rawValue) else { return false }
+        // Left to the system, ⌘V becomes `paste(_:)`, which may read the clipboard without a prompt.
+        if Self.isPaste(key), canPerformAction(#selector(paste(_:)), withSender: nil) { return false }
         if Self.passThroughCommand(for: key) != nil { return true }
         if isDown { heldKeys.insert(code) } else { heldKeys.remove(code) }
         send(.key(keyCode: code, isDown: isDown, modifiers: Self.modifiers(key.modifierFlags)))
         return true
+    }
+
+    // MARK: Paste
+
+    private static func isPaste(_ key: UIKey) -> Bool {
+        key.modifierFlags.intersection([.command, .control, .alternate, .shift]) == .command
+            && key.charactersIgnoringModifiers.lowercased() == "v"
+    }
+
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        // Asking what's there, without reading it, doesn't prompt.
+        if action == #selector(paste(_:)) { return isInteractive && (UIPasteboard.general.hasStrings || UIPasteboard.general.hasImages) }
+        return super.canPerformAction(action, withSender: sender)
+    }
+
+    override func paste(_ sender: Any?) {
+        onPaste()
     }
 
     // MARK: Shortcuts iPadOS would take
