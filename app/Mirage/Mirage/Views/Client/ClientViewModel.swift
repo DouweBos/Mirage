@@ -167,6 +167,7 @@ final class ClientViewModel {
     func forget(_ host: HostEndpoint) {
         connection.forget(hostID: host.id)
         forgetSnapshot(of: host)
+        forgetSession(of: host.id)
         if defaults.string(forKey: MiragePreferences.Key.lastHostID) == host.id {
             defaults.removeObject(forKey: MiragePreferences.Key.lastHostID)
         }
@@ -224,6 +225,7 @@ final class ClientViewModel {
         hostInfo = info
         subscriptions = [:]
         self.displays = displays
+        restoreSession(of: host.id)
         if selectedDisplayID.map({ id in !displays.contains { $0.id == id } }) ?? true {
             selectedDisplayID = (displays.first(where: \.isMain) ?? displays.first)?.id
         }
@@ -261,6 +263,7 @@ final class ClientViewModel {
 
     private func sessionClosed(unexpectedly: Bool) {
         guard let host = connectedHost else { return }
+        rememberSession(of: host.id)
         sessionTasks.forEach { $0.cancel() }
         sessionTasks = []
         subscriptions = [:]
@@ -291,6 +294,7 @@ final class ClientViewModel {
     }
 
     private func endSession() {
+        if let host = connectedHost { rememberSession(of: host.id) }
         sessionTasks.forEach { $0.cancel() }
         sessionTasks = []
         subscriptions = [:]

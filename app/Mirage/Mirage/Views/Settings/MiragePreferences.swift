@@ -14,6 +14,8 @@ enum MiragePreferences {
         /// iPhones and iPads this Mac paired with.
         static let trustedClients = "trustedClients"
         static let lastHostID = "lastHostID"
+        /// What each Mac was showing when its last session ended.
+        static let sessions = "sessions"
         static let streamsAudio = "streamsAudio"
         static let usesTouchMode = "usesTouchMode"
         static let matchesDeviceResolution = "matchesDeviceResolution"
