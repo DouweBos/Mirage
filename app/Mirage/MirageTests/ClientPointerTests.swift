@@ -63,11 +63,11 @@ struct ClientPointerTests {
 
     @Test func pushingPastAnEdgeCrossesToTheNextDisplay() async throws {
         let (client, connection) = try await connected()
-        client.crossEdge(from: 1, edge: .right, at: 0.5)
+        #expect(client.crossEdge(from: 1, edge: .right, at: 0.5))
         #expect(pointerMoves(connection) == [2])
         #expect(client.selectedDisplayID == 2)
-        // Nothing lies left of the laptop.
-        client.crossEdge(from: 1, edge: .left, at: 0.5)
+        // Nothing lies left of the laptop, so the view keeps the pointer.
+        #expect(!client.crossEdge(from: 1, edge: .left, at: 0.5))
         #expect(pointerMoves(connection) == [2])
     }
 

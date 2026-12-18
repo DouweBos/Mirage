@@ -17,7 +17,10 @@ struct PinchStart {
 
 final class StreamView: UIView, UIKeyInput {
     let renderer = VideoRenderer()
-    var displayID: UInt32 = 0
+    var displayID: UInt32 = 0 {
+        // Shown another display, as after a crossing: start afresh where the Mac's pointer landed.
+        didSet { if oldValue != displayID { edgePush = .zero; handedOff = nil; lastLocalPointer = 0 } }
+    }
     var send: (InputEvent) -> Void = { _ in }
     /// Three-finger swipes switch displays: +1 next, -1 previous.
     var switchDisplay: (Int) -> Void = { _ in }
@@ -41,7 +44,7 @@ final class StreamView: UIView, UIKeyInput {
         didSet { if oldValue != zoomsToFill { resetZoom() } }
     }
     /// The pointer was pushed past an edge of the display, at this position along it.
-    var crossEdge: (DisplayArrangement.Edge, Double) -> Void = { _, _ in }
+    var crossEdge: (DisplayArrangement.Edge, Double) -> Bool = { _, _ in false }
 
     // Shared with the gesture handlers.
     /// Relative to the picture fitted in the view: 1 fits, `fillScale` fills.
@@ -52,8 +55,12 @@ final class StreamView: UIView, UIKeyInput {
     var isAtRestingZoom = true
     var laidOutGeometry: (size: CGSize, aspect: CGFloat) = (.zero, 0)
     var edgePush = CGPoint.zero
-    /// Crossed onto another display: this view stops moving the pointer until it's worked in again.
-    var hasHandedOff = false
+    /// Crossed onto another display: the rest of that motion isn't this display's, until it shows another or a moment passes.
+    var handedOff: (display: UInt32, at: CFTimeInterval)?
+    var hasHandedOff: Bool {
+        guard let handedOff else { return false }
+        return handedOff.display == displayID && CACurrentMediaTime() - handedOff.at < 1
+    }
     var lastLocalPointer: CFTimeInterval = 0
     let pictureLayer = CALayer()
     var pointer = CGPoint(x: 0.5, y: 0.5)
@@ -160,7 +167,7 @@ final class StreamView: UIView, UIKeyInput {
     override func becomeFirstResponder() -> Bool {
         let became = super.becomeFirstResponder()
         if became {
-            hasHandedOff = false
+            handedOff = nil
             RawMouse.shared.target = self
         }
         return became

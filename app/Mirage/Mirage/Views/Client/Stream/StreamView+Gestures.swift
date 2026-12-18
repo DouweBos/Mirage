@@ -151,7 +151,7 @@ extension StreamView: UIGestureRecognizerDelegate, UIPointerInteractionDelegate 
         guard recognizer.state == .changed else {
             if recognizer.state == .began {
                 lastPanTranslation = .zero
-                hasHandedOff = false
+                handedOff = nil
             }
             return
         }

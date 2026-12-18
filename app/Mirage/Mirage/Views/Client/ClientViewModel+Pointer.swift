@@ -20,11 +20,14 @@ extension ClientViewModel {
     }
 
     /// Pushing the pointer past a display's edge carries it onto the display beside it, as on the Mac.
-    func crossEdge(from displayID: UInt32, edge: DisplayArrangement.Edge, at position: Double) {
+    /// Returns whether there was a display there.
+    @discardableResult
+    func crossEdge(from displayID: UInt32, edge: DisplayArrangement.Edge, at position: Double) -> Bool {
         guard let display = displays.first(where: { $0.id == displayID }),
-              let landing = DisplayArrangement.crossing(from: display, edge: edge, at: position, in: displays) else { return }
+              let landing = DisplayArrangement.crossing(from: display, edge: edge, at: position, in: displays) else { return false }
         sendInput(.pointerMove(display: landing.display, x: landing.x, y: landing.y))
         followMacPointer(landing)
+        return true
     }
 
     /// Moves the Mac's pointer to the middle of a display it isn't on yet.
