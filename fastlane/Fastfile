@@ -15,7 +15,7 @@ CHANGESETS = File.join(ROOT, ".changeset")
 BUMPS = %w[patch minor].freeze
 
 # Bundle ids: these must match MIRAGE_BUNDLE_ID_PREFIX in app/Mirage/Config/Mirage.xcconfig.
-# One multiplatform target, so the iPad app has the Mac app's id.
+# One multiplatform target, so the iPhone/iPad app has the Mac app's id.
 IOS_APP_ID    = "dev.houwert.mirage"
 # For app extensions, once there are any: they share state with the app through this group.
 IOS_APP_GROUP = "group.dev.houwert.mirage"
@@ -72,7 +72,7 @@ def changesets
 end
 
 # The version, notes and changesets this commit releases. Reads changesets and tags and changes nothing,
-# so the Mac and iPad legs and the publish job all derive the same release.
+# so the Mac and iOS legs and the publish job all derive the same release.
 def pending_release(channel)
   pending = changesets
   UI.user_error!("No changesets in .changeset/, so there's nothing to release") if pending.empty?
@@ -316,7 +316,7 @@ platform :mac do
 end
 
 platform :ios do
-  desc "One-time, local: create the iPad app in App Store Connect and the App Store profiles TestFlight builds sign with. " \
+  desc "One-time, local: create the iPhone and iPad app in App Store Connect and the App Store profiles TestFlight builds sign with. " \
        "Logs in with your Apple ID (App Store Connect API keys can't create apps). Pass name: for the App Store name."
   lane :testflight_setup do |options|
     produce(
@@ -336,12 +336,12 @@ platform :ios do
       require "produce/group"
       Produce::Group.new.associate(nil, [IOS_APP_GROUP])
     end
-    # The Matchfile skips profiles for the Mac's Developer ID cert; every iPad target needs one.
+    # The Matchfile skips profiles for the Mac's Developer ID cert; every iOS target needs one.
     match(type: "appstore", platform: "ios", app_identifier: IOS_TARGETS.values, readonly: false,
           skip_provisioning_profiles: false)
   end
 
-  desc "Build the iPad app and upload it to TestFlight: channel:beta|production. The Release workflow runs it in " \
+  desc "Build the iPhone and iPad app and upload it to TestFlight: channel:beta|production. The Release workflow runs it in " \
        "parallel with the Mac build, so both share a version and build number. Needs the profiles from testflight_setup."
   lane :testflight do |options|
     channel = channel_option(options)
@@ -356,7 +356,7 @@ platform :ios do
     out = File.join(ROOT, "release-ios")
     FileUtils.rm_rf(out)
 
-    # Release signs iPad builds with match's App Store profile through the target's [sdk=iphoneos*] settings,
+    # Release signs iOS builds with match's App Store profile through the target's [sdk=iphoneos*] settings,
     # which leaves the Mac's Developer ID signing alone.
     ipa = build_app(
       project: File.join(ROOT, PROJECT),

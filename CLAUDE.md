@@ -1,6 +1,6 @@
 # Mirage
 
-Use your Mac from your iPad over the local network. One SwiftUI app target: on macOS it is **Mirage Host**, a menu bar app that advertises the Mac over Bonjour, shows the pairing code and will capture and stream its displays; on iPadOS it is the **Mirage** client that finds Macs, pairs once with a 6-digit code and shows their displays. The product brief is `docs/PRODUCT.md`.
+Use your Mac from your iPhone or iPad over the local network. One SwiftUI app target: on macOS it is **Mirage Host**, a menu bar app that advertises the Mac over Bonjour, shows the pairing code and will capture and stream its displays; on iOS and iPadOS it is the **Mirage** client that finds Macs, pairs once with a 6-digit code and shows their displays. The product brief is `docs/PRODUCT.md`.
 
 ## Repo layout
 
@@ -20,10 +20,10 @@ docs/CONVENTIONS.md, docs/PRODUCT.md
 
 - This is not a production app. Never plan or implement data migrations — just refactor directly.
 - Prefer functions on ViewModels over writing to properties directly. This makes adding analytics easier later.
-- ViewModels use `@Observable` and `@MainActor`. `HostViewModel` (macOS) and `ClientViewModel` (iPadOS) own their state; menus, shortcuts and `-MirageAction` go through their `handle(_:)`.
+- ViewModels use `@Observable` and `@MainActor`. `HostViewModel` (macOS) and `ClientViewModel` (iPhone and iPad) own their state; menus, shortcuts and `-MirageAction` go through their `handle(_:)`.
 - Views and ViewModels depend on the protocols in `Domain/HostServicesProtocol.swift`, never on `Bonjour*` or `SystemDisplayProvider`; each has a `Mock*` in `Mocks/`.
 - Never move toolbar items out of `.toolbar {}` into the view hierarchy.
-- One multiplatform target (macOS 14, iPadOS 17, iPad only). Keep platform splits in `#if os(...)` at the smallest scope, only at the edges (app shell, commands, Sparkle, platform services and views). Domain protocols, ViewModels, the design system and MirageKit stay platform-neutral. Sparkle is macOS only.
+- One multiplatform target (macOS 14, iOS / iPadOS 17, iPhone and iPad). Keep platform splits in `#if os(...)` at the smallest scope, only at the edges (app shell, commands, Sparkle, platform services and views). Domain protocols, ViewModels, the design system and MirageKit stay platform-neutral. Sparkle is macOS only.
 - How to verify: after any Swift change, also run the iOS simulator build below; SwiftLint and the macOS build miss iOS-only breakage. Always pass `-derivedDataPath build`: it is worktree-local and goes away with the worktree.
 
 ## MirageKit
@@ -60,7 +60,7 @@ Dev launch flags: `-MirageMockHost YES` runs on fixtures with no network (the ho
 
 Never pair with, stream from or send input to a real Mac other than the one you're on while testing; use `-MirageMockHost YES`.
 
-Releases: run the Release workflow on `main` with a `beta` or `production` channel. Two legs build in parallel with one version and build number: `fastlane mac release` signs, notarizes and appends Mirage Host to the Sparkle appcast served through houwert.dev/mirage/updates; `fastlane ios testflight` uploads the iPad app to TestFlight. Once both pass, `fastlane mac publish` tags, writes the changelog (production) and creates the GitHub release.
+Releases: run the Release workflow on `main` with a `beta` or `production` channel. Two legs build in parallel with one version and build number: `fastlane mac release` signs, notarizes and appends Mirage Host to the Sparkle appcast served through houwert.dev/mirage/updates; `fastlane ios testflight` uploads the iPhone and iPad app to TestFlight. Once both pass, `fastlane mac publish` tags, writes the changelog (production) and creates the GitHub release.
 
 ## Conventions
 

@@ -1,13 +1,13 @@
 # Mirage — product brief
 
-**Use your Mac from your iPad, smoothly and with every display, over your local network.**
+**Use your Mac from your iPhone or iPad, smoothly and with every display, over your local network.**
 
 ## What it is
-Mirage streams a Mac's screen to an iPad and sends the iPad's input back, so the iPad feels like sitting at the Mac. It's built for one person on their own home network: no accounts, no cloud, no relay servers.
+Mirage streams a Mac's screen to an iPhone or iPad and sends its input back, so it feels like sitting at the Mac. It's built for one person on their own home network: no accounts, no cloud, no relay servers.
 
 ## Platforms
 - **Mirage Host** (macOS 14+, Apple silicon): a menu bar app on the Mac being controlled.
-- **Mirage** (iPadOS 17+): the client app on the iPad.
+- **Mirage** (iOS 17+ / iPadOS 17+): the client app on iPhone and iPad.
 
 ## Core features
 1. **Smooth streaming**
@@ -42,5 +42,5 @@ Connecting over the internet, Windows or Linux hosts, more than one viewer at on
 
 ## Success criteria
 - On a 5 GHz network, using it feels like working on a local Mac: no noticeable lag when typing or scrolling, and steady frames while dragging windows.
-- From opening the iPad app to controlling the Mac takes under 3 seconds.
+- From opening the app on iPhone or iPad to controlling the Mac takes under 3 seconds.
 - It runs for weeks without manual restarts.

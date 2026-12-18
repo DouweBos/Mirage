@@ -184,7 +184,7 @@ Files stay under 500 lines and views under 300; split when approaching that.
 | `Models/` | App-only value types |
 | `Mocks/` | Mock services and fixtures |
 | `Views/Host/` | Mirage Host (macOS) |
-| `Views/Client/` | The iPad client |
+| `Views/Client/` | The iPhone and iPad client |
 | `Views/Settings/` | Settings and `MiragePreferences` |
 | `Updates/` | Sparkle (macOS only) |
 | `Utilities/` | Launch options and helpers |
@@ -215,12 +215,12 @@ shortcuts the stream passes through (Cmd-Tab, Cmd-Space, Ctrl-arrows) stay free.
 
 ## 12. Platforms
 
-- One multiplatform target: macOS 14 (Mirage Host) and iPadOS 17 (the client).
+- One multiplatform target: macOS 14 (Mirage Host) and iOS / iPadOS 17 (the client, iPhone and iPad). Client views adapt to compact width.
 - Platform differences go behind `#if os(macOS)` / `#if os(iOS)` at the smallest
   scope, and only at the edges: the app shell, commands and menus, Sparkle,
   platform services (`SystemDisplayProvider`, login items) and platform views.
 - Domain protocols, ViewModels, the design system and MirageKit stay platform-neutral.
-- Sparkle is macOS only; iPad builds ship through TestFlight.
+- Sparkle is macOS only; iPhone and iPad builds ship through TestFlight.
 - No platform colors in views; hardened runtime and no sandbox are macOS-only settings.
 
 ---

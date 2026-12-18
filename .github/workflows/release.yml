@@ -1,6 +1,6 @@
 name: Release
 
-# Ships Mirage Host (GitHub release + Sparkle appcast) and the iPad app (TestFlight) from one run: both legs
+# Ships Mirage Host (GitHub release + Sparkle appcast) and the iPhone and iPad app (TestFlight) from one run: both legs
 # build in parallel with the same version (from the changesets) and build number (the run number). Nothing is
 # tagged, committed or published until both have passed.
 
@@ -84,11 +84,11 @@ jobs:
           MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
           MATCH_KEYCHAIN_NAME: build.keychain
           MATCH_KEYCHAIN_PASSWORD: ${{ secrets.MATCH_KEYCHAIN_PASSWORD }}
-          # Notarization (Mac) and TestFlight (iPad).
+          # Notarization (Mac) and TestFlight (iOS).
           APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
           APP_STORE_CONNECT_API_KEY_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ISSUER_ID }}
           APP_STORE_CONNECT_API_KEY_CONTENT: ${{ secrets.APP_STORE_CONNECT_API_KEY_CONTENT }}
-          # The Mac leg signs the appcast; the iPad leg never sees the key.
+          # The Mac leg signs the appcast; the iOS leg never sees the key.
           SPARKLE_PRIVATE_KEY: ${{ matrix.platform == 'mac' && secrets.SPARKLE_PRIVATE_KEY || '' }}
           GITHUB_TOKEN: ${{ github.token }}
           GH_TOKEN: ${{ github.token }}
