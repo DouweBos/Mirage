@@ -81,4 +81,5 @@ enum StageStories {
         ]
     }
 }
+// swiftlint:enable multiple_closures_with_trailing_closure
 #endif
