@@ -103,53 +103,6 @@ struct HostListView: View {
     }
 }
 
-/// While no Mac has answered yet.
-private struct SearchingCard: View {
-    var body: some View {
-        VStack(spacing: Theme.Spacing.md) {
-            RadarPulse()
-                .padding(.bottom, Theme.Spacing.sm)
-            Text("Looking for your Mac…").font(.heroTitle).foregroundStyle(Theme.textPrimary)
-            Text("Open Mirage Host on a Mac on this network. It shows up here by itself.")
-                .font(.subheadline)
-                .foregroundStyle(Theme.textSecondary)
-                .multilineTextAlignment(.center)
-        }
-        .padding(Theme.Spacing.xl)
-        .frame(maxWidth: 440)
-        .glassCard()
-    }
-}
-
-/// Rings rippling out from the device while it listens for Macs. Driven by the clock rather than a repeating
-/// animation, which would also pick up the card's own layout changes and drift.
-private struct RadarPulse: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { context in
-            let time = context.date.timeIntervalSinceReferenceDate
-            ZStack {
-                ForEach(0 ..< 3, id: \.self) { ring in
-                    let progress = reduceMotion ? 0.3 + Double(ring) * 0.25 : (time / 2.7 + Double(ring) / 3).truncatingRemainder(dividingBy: 1)
-                    Circle()
-                        .strokeBorder(Theme.accent.opacity(0.45), lineWidth: 1.5)
-                        .frame(width: 84, height: 84)
-                        .scaleEffect(1 + progress * 1.1)
-                        .opacity(1 - progress)
-                }
-                Image(systemName: "dot.radiowaves.left.and.right")
-                    .font(.system(size: 30, weight: .medium))
-                    .foregroundStyle(Theme.accent)
-                    .frame(width: 84, height: 84)
-                    .glass(in: Circle())
-            }
-        }
-        .frame(width: 180, height: 180)
-        .accessibilityHidden(true)
-    }
-}
-
 #Preview {
     NavigationStack { HostListView() }
         .environment(ClientViewModel.mock())
