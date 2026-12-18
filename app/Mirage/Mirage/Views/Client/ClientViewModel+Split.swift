@@ -48,7 +48,12 @@ extension ClientViewModel {
 
     /// From the island's switcher: in a split, puts the display in the pane being worked in, or focuses it if shown.
     func pickDisplay(_ id: UInt32) {
-        guard let split = splitDisplayID, splitDisplay != nil else { return selectDisplay(id) }
+        pickDisplay(id, bringsPointer: true)
+    }
+
+    func pickDisplay(_ id: UInt32, bringsPointer: Bool) {
+        guard let split = splitDisplayID, splitDisplay != nil else { return selectDisplay(id, bringsPointer: bringsPointer) }
+        if bringsPointer { bringPointer(to: id) }
         if id == selectedDisplayID || id == split { return focusDisplay(id) }
         if focusedDisplayID == split { splitDisplayID = id } else { selectedDisplayID = id }
         focusedDisplayID = id

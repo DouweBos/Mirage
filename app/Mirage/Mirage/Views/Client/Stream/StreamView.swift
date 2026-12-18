@@ -11,7 +11,7 @@ import UIKit
 
 struct PinchStart {
     var scale: CGFloat
-    var offset: CGPoint
+    /// The picture point under the fingers, in unscaled picture coordinates.
     var anchor: CGPoint
 }
 
@@ -34,10 +34,24 @@ final class StreamView: UIView, UIKeyInput {
     var contentAspect: CGFloat = 16 / 10 {
         didSet { setNeedsLayout() }
     }
+    /// Rests zoomed in to fill the view instead of fitted inside it.
+    var zoomsToFill = false {
+        didSet { if oldValue != zoomsToFill { resetZoom() } }
+    }
+    /// The pointer was pushed past an edge of the display, at this position along it.
+    var crossEdge: (DisplayArrangement.Edge, Double) -> Void = { _, _ in }
 
     // Shared with the gesture handlers.
+    /// Relative to the picture fitted in the view: 1 fits, `fillScale` fills.
     var zoomScale: CGFloat = 1
-    var zoomOffset = CGPoint.zero
+    /// The picture's top left in the view.
+    var zoomOrigin = CGPoint.zero
+    /// At fit or fill, as chosen, rather than where a pinch left it; such a zoom follows rotation and resizing.
+    var isAtRestingZoom = true
+    var laidOutGeometry: (size: CGSize, aspect: CGFloat) = (.zero, 0)
+    var edgePush = CGPoint.zero
+    var lastLocalPointer: CFTimeInterval = 0
+    let pictureLayer = CALayer()
     var pointer = CGPoint(x: 0.5, y: 0.5)
     var pressedButton = InputEvent.MouseButton.left
     var momentum: MomentumScroller?
@@ -51,8 +65,14 @@ final class StreamView: UIView, UIKeyInput {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        backgroundColor = .black
-        layer.addSublayer(renderer.layer)
+        backgroundColor = .clear
+        clipsToBounds = true
+        pictureLayer.masksToBounds = true
+        pictureLayer.cornerRadius = Theme.Radius.card
+        pictureLayer.cornerCurve = .continuous
+        pictureLayer.backgroundColor = UIColor.black.cgColor
+        pictureLayer.addSublayer(renderer.layer)
+        layer.addSublayer(pictureLayer)
         renderer.onSizeChange = { [weak self] size in
             guard size.height > 0 else { return }
             self?.contentAspect = size.width / size.height
@@ -65,9 +85,14 @@ final class StreamView: UIView, UIKeyInput {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        if laidOutGeometry.size != bounds.size || laidOutGeometry.aspect != contentAspect {
+            laidOutGeometry = (bounds.size, contentAspect)
+            if isAtRestingZoom { resetZoom() } else { setZoom(zoomScale, origin: zoomOrigin) }
+        }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        renderer.layer.frame = CGRect(x: zoomOffset.x, y: zoomOffset.y, width: bounds.width * zoomScale, height: bounds.height * zoomScale)
+        pictureLayer.frame = pictureRect
+        renderer.layer.frame = pictureLayer.bounds
         renderer.layer.sublayers?.forEach { $0.frame = renderer.layer.bounds }
         CATransaction.commit()
     }
@@ -79,33 +104,47 @@ final class StreamView: UIView, UIKeyInput {
 
     // MARK: Coordinates
 
-    /// Where the picture sits in the unzoomed view.
-    var contentRect: CGRect {
+    /// The picture fitted inside the view, before any zoom.
+    var fittedRect: CGRect {
         AVMakeRect(aspectRatio: CGSize(width: contentAspect, height: 1), insideRect: bounds)
+    }
+
+    /// Where the picture is drawn now.
+    var pictureRect: CGRect {
+        let fitted = fittedRect
+        return CGRect(x: zoomOrigin.x, y: zoomOrigin.y, width: fitted.width * zoomScale, height: fitted.height * zoomScale)
     }
 
     /// A view point as a position on the Mac's display, clamped to its edges.
     func normalized(_ point: CGPoint) -> CGPoint {
-        let unzoomed = CGPoint(x: (point.x - zoomOffset.x) / zoomScale, y: (point.y - zoomOffset.y) / zoomScale)
-        let rect = contentRect
+        let rect = pictureRect
         guard rect.width > 0, rect.height > 0 else { return CGPoint(x: 0.5, y: 0.5) }
-        return CGPoint(x: min(max((unzoomed.x - rect.minX) / rect.width, 0), 1), y: min(max((unzoomed.y - rect.minY) / rect.height, 0), 1))
+        return CGPoint(x: min(max((point.x - rect.minX) / rect.width, 0), 1), y: min(max((point.y - rect.minY) / rect.height, 0), 1))
     }
 
     /// A display position as a point in the view, for following the pointer while zoomed.
     func viewPoint(_ normalized: CGPoint) -> CGPoint {
-        let rect = contentRect
-        return CGPoint(x: (rect.minX + normalized.x * rect.width) * zoomScale + zoomOffset.x,
-                       y: (rect.minY + normalized.y * rect.height) * zoomScale + zoomOffset.y)
+        let rect = pictureRect
+        return CGPoint(x: rect.minX + normalized.x * rect.width, y: rect.minY + normalized.y * rect.height)
     }
 
-    func movePointer(to normalized: CGPoint) {
+    /// Moves the Mac's pointer; a zoomed-in picture pans to keep it in view unless a finger is on it.
+    func movePointer(to normalized: CGPoint, follows: Bool = true) {
         pointer = normalized
+        lastLocalPointer = CACurrentMediaTime()
         send(.pointerMove(display: displayID, x: normalized.x, y: normalized.y))
+        if follows { followPointer() }
+    }
+
+    /// The Mac reported its pointer here; follow it unless it's this view moving it.
+    func macPointerMoved(to normalized: CGPoint) {
+        guard CACurrentMediaTime() - lastLocalPointer > 0.5 else { return }
+        pointer = normalized
+        followPointer()
     }
 
     func click(_ button: InputEvent.MouseButton, at normalized: CGPoint) {
-        movePointer(to: normalized)
+        movePointer(to: normalized, follows: false)
         send(.button(button, isDown: true, display: displayID, x: normalized.x, y: normalized.y))
         send(.button(button, isDown: false, display: displayID, x: normalized.x, y: normalized.y))
     }

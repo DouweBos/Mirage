@@ -1,0 +1,38 @@
+// Views/Client/ClientViewModel+Pointer.swift
+// Mirage
+//
+// Following the Mac's pointer: the stage shows whichever display it's on, and zoomed-in views pan after it.
+
+import Foundation
+import MirageKit
+
+extension ClientViewModel {
+    /// The Mac reported its pointer, moved from here or at the Mac itself.
+    func followMacPointer(_ position: PointerPosition) {
+        macPointer = position
+        guard isConnected, !showsAllDisplays, position.display != activeDisplayID,
+              displays.contains(where: { $0.id == position.display }) else { return }
+        pickDisplay(position.display, bringsPointer: false)
+    }
+
+    /// Pushing the pointer past a display's edge carries it onto the display beside it, as on the Mac.
+    func crossEdge(from displayID: UInt32, edge: DisplayArrangement.Edge, at position: Double) {
+        guard let display = displays.first(where: { $0.id == displayID }),
+              let landing = DisplayArrangement.crossing(from: display, edge: edge, at: position, in: displays) else { return }
+        sendInput(.pointerMove(display: landing.display, x: landing.x, y: landing.y))
+        followMacPointer(landing)
+    }
+
+    /// Moves the Mac's pointer to the middle of a display it isn't on yet.
+    func bringPointer(to id: UInt32) {
+        guard isConnected, macPointer?.display != id else { return }
+        let center = PointerPosition(display: id, x: 0.5, y: 0.5)
+        macPointer = center
+        sendInput(.pointerMove(display: id, x: center.x, y: center.y))
+    }
+
+    func setZoomsToFill(_ fills: Bool) {
+        zoomsToFill = fills
+        defaults.set(fills, forKey: MiragePreferences.Key.zoomsToFill)
+    }
+}

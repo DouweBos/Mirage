@@ -83,6 +83,7 @@ enum SessionEvent: Equatable {
     case streamEnded(channel: UInt8)
     case notice(String)
     case clipboard(ClipboardItem)
+    case pointer(PointerPosition)
     /// The connection ended; nil when it closed cleanly.
     case closed(String?)
 }

@@ -37,6 +37,10 @@ final class ClientViewModel {
     var subscriptions: [StreamKey: UInt8] = [:]
     var streamsAudio: Bool
     var usesTouchMode: Bool
+    /// Displays start zoomed in to fill the screen, panning after the pointer; otherwise they start fitted.
+    var zoomsToFill: Bool
+    /// Where the Mac's pointer is, as the Mac last reported it.
+    var macPointer: PointerPosition?
     var matchesDeviceResolution: Bool
     var externalScreenSize: CGSize?
     /// The last picture of each Mac's screen, by host id.
@@ -71,6 +75,7 @@ final class ClientViewModel {
         pendingAction = launchAction
         streamsAudio = defaults.bool(forKey: MiragePreferences.Key.streamsAudio)
         usesTouchMode = defaults.bool(forKey: MiragePreferences.Key.usesTouchMode)
+        zoomsToFill = defaults.bool(forKey: MiragePreferences.Key.zoomsToFill)
         matchesDeviceResolution = defaults.bool(forKey: MiragePreferences.Key.matchesDeviceResolution)
         splitAxis = defaults.string(forKey: MiragePreferences.Key.splitAxis).flatMap(SplitAxis.init(rawValue:)) ?? .sideBySide
     }
@@ -182,6 +187,7 @@ final class ClientViewModel {
         case .previousDisplay: selectPreviousDisplay()
         case .toggleAllDisplays: toggleAllDisplays()
         case .toggleSplit: toggleSplit()
+        case .toggleZoomToFill: setZoomsToFill(!zoomsToFill)
         case .disconnect: disconnect()
         case .cancelPairing: cancelPairing()
         }
@@ -233,6 +239,7 @@ final class ClientViewModel {
         case let .streamEnded(channel): subscriptions = subscriptions.filter { $0.value != channel }
         case let .notice(text): notice = text
         case let .clipboard(item): clipboard.write(item)
+        case let .pointer(position): followMacPointer(position)
         case let .closed(reason): sessionClosed(unexpectedly: reason != nil)
         }
     }

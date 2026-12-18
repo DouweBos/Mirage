@@ -15,12 +15,14 @@ struct StreamKey: Hashable {
 }
 
 extension ClientViewModel {
-    func selectDisplay(_ id: UInt32) {
+    /// Shows one display. Chosen by hand, the Mac's pointer comes along, so the two stay together.
+    func selectDisplay(_ id: UInt32, bringsPointer: Bool = true) {
         selectedDisplayID = id
         focusedDisplayID = id
         splitDisplayID = nil
         showsAllDisplays = false
         updateSubscriptions()
+        if bringsPointer { bringPointer(to: id) }
     }
 
     func selectNextDisplay() { stepDisplay(by: 1) }

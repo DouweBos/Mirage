@@ -120,10 +120,10 @@ extension StreamView: UIGestureRecognizerDelegate, UIPointerInteractionDelegate 
             let point = normalized(recognizer.location(in: self))
             switch recognizer.state {
             case .began:
-                movePointer(to: point)
+                movePointer(to: point, follows: false)
                 send(.button(.left, isDown: true, display: displayID, x: point.x, y: point.y))
             case .changed:
-                movePointer(to: point)
+                movePointer(to: point, follows: false)
             case .ended, .cancelled:
                 send(.button(.left, isDown: false, display: displayID, x: point.x, y: point.y))
             default: break
@@ -134,16 +134,15 @@ extension StreamView: UIGestureRecognizerDelegate, UIPointerInteractionDelegate 
             if recognizer.state == .began { lastPanTranslation = .zero }
             return
         }
-        let rect = contentRect
+        let rect = pictureRect
         guard rect.width > 0 else { return }
         // A touch of acceleration, so crossing a large display doesn't take several swipes.
         let delta = CGPoint(x: translation.x - lastPanTranslation.x, y: translation.y - lastPanTranslation.y)
         let speed = hypot(delta.x, delta.y)
         let gain = 1.2 + min(speed / 12, 2.5)
-        let next = CGPoint(x: min(max(pointer.x + delta.x * gain / (rect.width * zoomScale), 0), 1),
-                           y: min(max(pointer.y + delta.y * gain / (rect.height * zoomScale), 0), 1))
-        movePointer(to: next)
-        followPointer()
+        let raw = CGPoint(x: pointer.x + delta.x * gain / rect.width, y: pointer.y + delta.y * gain / rect.height)
+        pushAgainstEdges(raw, in: rect)
+        movePointer(to: CGPoint(x: min(max(raw.x, 0), 1), y: min(max(raw.y, 0), 1)))
     }
 
     @objc private func twoFingerPanned(_ recognizer: UIPanGestureRecognizer) {
@@ -206,45 +205,6 @@ extension StreamView: UIGestureRecognizerDelegate, UIPointerInteractionDelegate 
         momentumLink = nil
         momentum = nil
         send(.scroll(dx: 0, dy: 0, phase: .momentumEnded))
-    }
-
-    // MARK: Zoom
-
-    @objc private func pinched(_ recognizer: UIPinchGestureRecognizer) {
-        let centroid = recognizer.location(in: self)
-        switch recognizer.state {
-        case .began:
-            let anchor = CGPoint(x: (centroid.x - zoomOffset.x) / zoomScale, y: (centroid.y - zoomOffset.y) / zoomScale)
-            pinchStart = PinchStart(scale: zoomScale, offset: zoomOffset, anchor: anchor)
-        case .changed:
-            guard let start = pinchStart else { return }
-            // The point under the fingers stays under them, so the pinch also pans.
-            let scale = min(max(start.scale * recognizer.scale, 1), 4)
-            setZoom(scale, offset: CGPoint(x: centroid.x - start.anchor.x * scale, y: centroid.y - start.anchor.y * scale))
-        default:
-            pinchStart = nil
-            if zoomScale < 1.05 { setZoom(1, offset: .zero) }
-        }
-    }
-
-    func setZoom(_ scale: CGFloat, offset: CGPoint) {
-        zoomScale = scale
-        // Never pan past the picture's edges.
-        zoomOffset = CGPoint(x: min(0, max(bounds.width * (1 - scale), offset.x)), y: min(0, max(bounds.height * (1 - scale), offset.y)))
-        setNeedsLayout()
-    }
-
-    /// Keeps the pointer on screen while zoomed in, panning when it nears an edge.
-    private func followPointer() {
-        guard zoomScale > 1 else { return }
-        let point = viewPoint(pointer)
-        let margin: CGFloat = 40
-        var offset = zoomOffset
-        if point.x < margin { offset.x += margin - point.x }
-        if point.x > bounds.width - margin { offset.x -= point.x - (bounds.width - margin) }
-        if point.y < margin { offset.y += margin - point.y }
-        if point.y > bounds.height - margin { offset.y -= point.y - (bounds.height - margin) }
-        if offset != zoomOffset { setZoom(zoomScale, offset: offset) }
     }
 }
 

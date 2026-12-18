@@ -13,6 +13,8 @@ struct StreamSurface: View {
     var showsKeyboard = false
     /// Takes hardware keys; in a split only one pane does.
     var isFocused = true
+    /// Takes all the space it's offered and places the picture itself, so it can zoom past the picture's edges.
+    var fillsSpace = false
     @Environment(ClientViewModel.self) private var client
     /// The video's own size once a frame arrives; it can differ a little from what the display reports.
     @State private var pictureSize: CGSize?
@@ -25,13 +27,14 @@ struct StreamSurface: View {
             if let channel {
                 StreamViewRepresentable(channel: channel, display: display, isInteractive: isInteractive,
                                         showsKeyboard: showsKeyboard && isFocused, isFocused: isFocused,
-                                        usesTouchMode: client.usesTouchMode, pictureSize: $pictureSize)
+                                        usesTouchMode: client.usesTouchMode, zoomsToFill: fillsSpace && client.zoomsToFill,
+                                        pictureSize: $pictureSize)
                     .opacity(hasPicture ? 1 : 0)
             }
             #endif
         }
         // The stream view has no size of its own; in a scroll view it would collapse without this.
-        .aspectRatio(aspectRatio, contentMode: .fit)
+        .modifier(PictureShape(aspectRatio: fillsSpace ? nil : aspectRatio))
         .onChange(of: channel) { pictureSize = nil }
     }
 
@@ -42,6 +45,20 @@ struct StreamSurface: View {
 
     private var channel: UInt8? {
         client.channel(for: display.id, role: role)
+    }
+}
+
+/// Sizes a stream to its picture, or leaves it the whole space when it places the picture itself.
+/// `.aspectRatio(nil, …)` wouldn't do: it takes the content's own ratio instead.
+private struct PictureShape: ViewModifier {
+    let aspectRatio: CGFloat?
+
+    func body(content: Content) -> some View {
+        if let aspectRatio {
+            content.aspectRatio(aspectRatio, contentMode: .fit)
+        } else {
+            content.frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
     }
 }
 
@@ -75,6 +92,7 @@ private struct StreamViewRepresentable: UIViewRepresentable {
     let showsKeyboard: Bool
     let isFocused: Bool
     let usesTouchMode: Bool
+    let zoomsToFill: Bool
     @Binding var pictureSize: CGSize?
     @Environment(ClientViewModel.self) private var client
 
@@ -91,6 +109,10 @@ private struct StreamViewRepresentable: UIViewRepresentable {
             guard let id = view?.displayID else { return }
             client?.focusDisplay(id)
         }
+        view.crossEdge = { [weak client, weak view] edge, position in
+            guard let id = view?.displayID else { return }
+            client?.crossEdge(from: id, edge: edge, at: position)
+        }
         view.switchDisplay = { [weak client] offset in
             if offset > 0 { client?.selectNextDisplay() } else { client?.selectPreviousDisplay() }
         }
@@ -101,6 +123,10 @@ private struct StreamViewRepresentable: UIViewRepresentable {
         view.displayID = display.id
         view.isInteractive = isInteractive
         view.usesTouchMode = usesTouchMode
+        view.zoomsToFill = zoomsToFill
+        if let pointer = client.macPointer, pointer.display == display.id {
+            view.macPointerMoved(to: CGPoint(x: pointer.x, y: pointer.y))
+        }
         if display.aspectRatio > 0 { view.contentAspect = display.aspectRatio }
         view.setSoftKeyboardVisible(showsKeyboard)
         view.takesFocus = isFocused

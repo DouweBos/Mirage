@@ -153,29 +153,40 @@ final class LiveHostConnection: HostConnectionProtocol {
         var info: HostInfo?
         var displays: [DisplayInfo]?
         var notices: [String] = []
+        var pointer: PointerPosition?
         while info == nil || displays == nil {
             switch try await nextMessage(timeout: .seconds(10)) {
             case let .welcome(welcome): info = welcome
             case let .displays(list): displays = list
             case let .notice(text): notices.append(text)
+            case let .pointer(position): pointer = position
             case let .ping(sentAt): framed.send(.pong(sentAt: sentAt))
             case .goodbye: throw MirageError.rejected(notices.last ?? "The Mac closed the connection.")
             default: break
             }
         }
-        if let handshake, let info {
-            let address = framed.remoteAddress
-            trust.update(fingerprint: handshake.peerFingerprint) { peer in
-                peer.name = info.hostName
-                peer.macAddresses = info.macAddresses
-                if let address { peer.lastAddress = address }
-                if let kind = connectingKind { peer.kind = kind.rawValue }
-            }
-        }
+        if let info { remember(info, reachedAt: framed.remoteAddress) }
         isStreaming = true
         router.setKeyframeRequester { [weak framed] channel in framed?.send(.requestKeyframe(channel: channel)) }
         notices.forEach { continuation?.yield(.notice($0)) }
+        // Opens on the display the Mac's pointer is on.
+        if let pointer { continuation?.yield(.pointer(pointer)) }
+        // Whatever arrived while setting up comes after, in order.
+        let early = inbox.compactMap { try? $0.get() }
+        inbox = []
+        early.forEach(route)
         return .ready(info!, displays!)
+    }
+
+    /// Keeps what the Mac said about itself, for waking it and finding it again.
+    private func remember(_ info: HostInfo, reachedAt address: String?) {
+        guard let handshake else { return }
+        trust.update(fingerprint: handshake.peerFingerprint) { peer in
+            peer.name = info.hostName
+            peer.macAddresses = info.macAddresses
+            if let address { peer.lastAddress = address }
+            if let kind = connectingKind { peer.kind = kind.rawValue }
+        }
     }
 
     private func nextMessage(timeout: Duration) async throws -> WireMessage {
@@ -226,27 +237,39 @@ final class LiveHostConnection: HostConnectionProtocol {
         }
     }
 
+    private func hostSaidGoodbye() {
+        continuation?.yield(.closed(nil))
+        continuation?.finish()
+        continuation = nil
+        isStreaming = false
+        connection?.cancel()
+        connection = nil
+    }
+
     private func route(_ frame: Frame) {
         guard let message = try? frame.message() else { return }
+        if let event = Self.passThrough(message) { continuation?.yield(event); return }
         switch message {
-        case let .displays(displays): continuation?.yield(.displays(displays))
-        case let .streamStarted(description): continuation?.yield(.streamStarted(description))
         case let .streamEnded(channel, reason):
             continuation?.yield(.streamEnded(channel: channel))
             if let reason { continuation?.yield(.notice(reason)) }
         case let .notice(text):
             lastNotice = text
             continuation?.yield(.notice(text))
-        case let .clipboard(item): continuation?.yield(.clipboard(item))
         case let .ping(sentAt): connection?.send(.pong(sentAt: sentAt))
-        case .goodbye:
-            continuation?.yield(.closed(nil))
-            continuation?.finish()
-            continuation = nil
-            isStreaming = false
-            connection?.cancel()
-            connection = nil
+        case .goodbye: hostSaidGoodbye()
         default: break
+        }
+    }
+
+    /// Messages that become session events as they are.
+    private static func passThrough(_ message: WireMessage) -> SessionEvent? {
+        switch message {
+        case let .displays(displays): .displays(displays)
+        case let .streamStarted(description): .streamStarted(description)
+        case let .clipboard(item): .clipboard(item)
+        case let .pointer(position): .pointer(position)
+        default: nil
         }
     }
 }

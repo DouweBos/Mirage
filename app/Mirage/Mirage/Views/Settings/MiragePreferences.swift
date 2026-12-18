@@ -18,6 +18,7 @@ enum MiragePreferences {
         static let usesTouchMode = "usesTouchMode"
         static let matchesDeviceResolution = "matchesDeviceResolution"
         static let splitAxis = "splitAxis"
+        static let zoomsToFill = "zoomsToFill"
     }
 
     /// Whether Sparkle offers beta builds on top of stable ones.

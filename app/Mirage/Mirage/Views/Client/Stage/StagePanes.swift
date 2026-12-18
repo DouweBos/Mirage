@@ -32,7 +32,8 @@ struct StagePanes: View {
         // The pane's size comes from the space it's given, never from the stream inside it.
         return Color.clear
             .overlay {
-                StreamSurface(display: display, role: .main, isInteractive: true, showsKeyboard: showsKeyboard, isFocused: isFocused)
+                StreamSurface(display: display, role: .main, isInteractive: true, showsKeyboard: showsKeyboard, isFocused: isFocused,
+                              fillsSpace: true)
                     .clipShape(shape)
                     .overlay {
                         if isSplit {

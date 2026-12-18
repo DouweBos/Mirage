@@ -125,6 +125,9 @@ struct StageControls: View {
                 }
                 Divider()
             }
+            Toggle(isOn: Binding(get: { client.zoomsToFill }, set: client.setZoomsToFill)) {
+                Label("Zoom to Fill", systemImage: "arrow.up.left.and.arrow.down.right")
+            }
             Toggle(isOn: Binding(get: { client.usesTouchMode }, set: client.setUsesTouchMode)) {
                 Label("Touch Mode", systemImage: "hand.point.up.left")
             }
