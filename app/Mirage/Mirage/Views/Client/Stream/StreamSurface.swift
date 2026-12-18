@@ -12,7 +12,9 @@ struct StreamSurface: View {
     var isInteractive = false
     var showsKeyboard = false
     @Environment(ClientViewModel.self) private var client
-    @State private var hasPicture = false
+    /// The video's own size once a frame arrives; it can differ a little from what the display reports.
+    @State private var pictureSize: CGSize?
+    private var hasPicture: Bool { pictureSize != nil }
 
     var body: some View {
         ZStack {
@@ -20,14 +22,19 @@ struct StreamSurface: View {
             #if os(iOS)
             if let channel {
                 StreamViewRepresentable(channel: channel, display: display, isInteractive: isInteractive, showsKeyboard: showsKeyboard,
-                                        usesTouchMode: client.usesTouchMode, hasPicture: $hasPicture)
+                                        usesTouchMode: client.usesTouchMode, pictureSize: $pictureSize)
                     .opacity(hasPicture ? 1 : 0)
             }
             #endif
         }
         // The stream view has no size of its own; in a scroll view it would collapse without this.
-        .aspectRatio(display.aspectRatio > 0 ? display.aspectRatio : 16 / 10, contentMode: .fit)
-        .onChange(of: channel) { hasPicture = false }
+        .aspectRatio(aspectRatio, contentMode: .fit)
+        .onChange(of: channel) { pictureSize = nil }
+    }
+
+    private var aspectRatio: CGFloat {
+        if let pictureSize, pictureSize.height > 0 { return pictureSize.width / pictureSize.height }
+        return display.aspectRatio > 0 ? display.aspectRatio : 16 / 10
     }
 
     private var channel: UInt8? {
@@ -64,7 +71,7 @@ private struct StreamViewRepresentable: UIViewRepresentable {
     let isInteractive: Bool
     let showsKeyboard: Bool
     let usesTouchMode: Bool
-    @Binding var hasPicture: Bool
+    @Binding var pictureSize: CGSize?
     @Environment(ClientViewModel.self) private var client
 
     final class Coordinator {
@@ -88,11 +95,11 @@ private struct StreamViewRepresentable: UIViewRepresentable {
         view.usesTouchMode = usesTouchMode
         if display.aspectRatio > 0 { view.contentAspect = display.aspectRatio }
         view.setSoftKeyboardVisible(showsKeyboard)
-        let binding = $hasPicture
+        let binding = $pictureSize
         view.renderer.onSizeChange = { [weak view] size in
             guard size.height > 0 else { return }
             view?.contentAspect = size.width / size.height
-            binding.wrappedValue = true
+            binding.wrappedValue = size
         }
         if context.coordinator.channel != channel {
             context.coordinator.channel = channel
