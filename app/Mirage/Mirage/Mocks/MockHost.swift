@@ -11,12 +11,12 @@ enum MockData {
 
     static let displays = [
         DisplayInfo(id: 1, name: "Built-in Retina Display", pixelWidth: 3024, pixelHeight: 1964, refreshRate: 120, isMain: true),
-        DisplayInfo(id: 2, name: "Studio Display", pixelWidth: 5120, pixelHeight: 2880),
+        DisplayInfo(id: 2, name: "Studio Display", pixelWidth: 5120, pixelHeight: 2880)
     ]
 
     static let hosts = [
         HostEndpoint(id: "Studio Mac", name: "Studio Mac"),
-        HostEndpoint(id: "MacBook Pro", name: "MacBook Pro"),
+        HostEndpoint(id: "MacBook Pro", name: "MacBook Pro")
     ]
 }
 
