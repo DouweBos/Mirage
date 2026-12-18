@@ -22,6 +22,11 @@ struct MirageCommands: Commands {
             }
             .keyboardShortcut("a", modifiers: [.control, .option])
             .disabled(!client.isConnected)
+            Button(client.splitDisplay == nil ? "Show Two Displays" : "Show One Display") {
+                Task { await client.handle(.toggleSplit) }
+            }
+            .keyboardShortcut("s", modifiers: [.control, .option])
+            .disabled(!client.isConnected || client.displays.count < 2)
             Divider()
             Button("Disconnect") { Task { await client.handle(.disconnect) } }
                 .keyboardShortcut("d", modifiers: [.control, .option])

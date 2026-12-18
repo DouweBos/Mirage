@@ -27,14 +27,12 @@ struct DisplayStageView: View {
                 DisplayOverview(host: host)
                     .transition(.opacity.combined(with: .scale(scale: 1.04)))
             } else if let display = client.selectedDisplay {
-                StreamSurface(display: display, role: .main, isInteractive: true, showsKeyboard: showsKeyboard)
-                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
-                    .shadow(color: Theme.background.opacity(0.7), radius: 30, y: 10)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                StagePanes(primary: display, showsKeyboard: showsKeyboard)
                     .transition(.opacity.combined(with: .scale(scale: 0.96)))
             }
         }
         .animation(.spring(duration: 0.45), value: client.showsAllDisplays)
+        .animation(.spring(duration: 0.45), value: client.splitDisplayID)
         .overlay(alignment: .top) { controls }
         .overlay(alignment: .bottom) { notice }
         .environment(\.colorScheme, .dark)

@@ -24,6 +24,11 @@ struct StageControls: View {
             HStack(spacing: Theme.Spacing.sm) {
                 hostChip
                 if !isCompact, client.displays.count > 1 { displaySwitcher }
+                if client.displays.count > 1, !client.showsAllDisplays {
+                    GlassIconButton(symbol: client.splitAxis == .sideBySide ? "rectangle.split.2x1" : "rectangle.split.1x2",
+                                    label: client.splitDisplay == nil ? "Show two displays" : "Show one display",
+                                    isOn: client.splitDisplay != nil, action: client.toggleSplit)
+                }
                 if client.displays.count > 1 {
                     GlassIconButton(symbol: "square.grid.2x2", label: client.showsAllDisplays ? "Show one display" : "Show all displays",
                                     isOn: client.showsAllDisplays, action: client.toggleAllDisplays)
@@ -73,8 +78,9 @@ struct StageControls: View {
     private var displaySwitcher: some View {
         HStack(spacing: 2) {
             ForEach(client.displays) { display in
-                let isSelected = !client.showsAllDisplays && display.id == client.selectedDisplayID
-                Button { withAnimation(.spring(duration: 0.4, bounce: 0.2)) { client.selectDisplay(display.id) } } label: {
+                let isSelected = !client.showsAllDisplays && display.id == client.activeDisplayID
+                let isShown = !client.showsAllDisplays && (display.id == client.selectedDisplayID || display.id == client.splitDisplay?.id)
+                Button { withAnimation(.spring(duration: 0.4, bounce: 0.2)) { client.pickDisplay(display.id) } } label: {
                     HStack(spacing: 6) {
                         Image(systemName: display.symbolName).font(.system(size: 15, weight: .semibold))
                         if isSelected {
@@ -89,6 +95,8 @@ struct StageControls: View {
                     .background {
                         if isSelected {
                             Capsule().fill(Theme.accent).matchedGeometryEffect(id: "selection", in: selection)
+                        } else if isShown {
+                            Capsule().fill(Theme.selectionFill)
                         }
                     }
                     .contentShape(Capsule())
@@ -105,8 +113,15 @@ struct StageControls: View {
     private var optionsMenu: some View {
         Menu {
             if isCompact, client.displays.count > 1 {
-                Picker("Display", selection: Binding(get: { client.selectedDisplayID ?? 0 }, set: client.selectDisplay)) {
+                Picker("Display", selection: Binding(get: { client.activeDisplayID ?? 0 }, set: client.pickDisplay)) {
                     ForEach(client.displays) { Label($0.name, systemImage: $0.symbolName).tag($0.id) }
+                }
+                Divider()
+            }
+            if client.displays.count > 1 {
+                Picker("Two Displays", selection: Binding(get: { client.splitAxis }, set: client.setSplitAxis)) {
+                    Label("Side by Side", systemImage: "rectangle.split.2x1").tag(SplitAxis.sideBySide)
+                    Label("Top and Bottom", systemImage: "rectangle.split.1x2").tag(SplitAxis.stacked)
                 }
                 Divider()
             }

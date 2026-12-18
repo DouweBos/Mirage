@@ -11,6 +11,8 @@ struct StreamSurface: View {
     let role: StreamKey.Role
     var isInteractive = false
     var showsKeyboard = false
+    /// Takes hardware keys; in a split only one pane does.
+    var isFocused = true
     @Environment(ClientViewModel.self) private var client
     /// The video's own size once a frame arrives; it can differ a little from what the display reports.
     @State private var pictureSize: CGSize?
@@ -21,7 +23,8 @@ struct StreamSurface: View {
             if !hasPicture { DisplayPlaceholder(display: display, isWaiting: channel != nil) }
             #if os(iOS)
             if let channel {
-                StreamViewRepresentable(channel: channel, display: display, isInteractive: isInteractive, showsKeyboard: showsKeyboard,
+                StreamViewRepresentable(channel: channel, display: display, isInteractive: isInteractive,
+                                        showsKeyboard: showsKeyboard && isFocused, isFocused: isFocused,
                                         usesTouchMode: client.usesTouchMode, pictureSize: $pictureSize)
                     .opacity(hasPicture ? 1 : 0)
             }
@@ -70,6 +73,7 @@ private struct StreamViewRepresentable: UIViewRepresentable {
     let display: DisplayInfo
     let isInteractive: Bool
     let showsKeyboard: Bool
+    let isFocused: Bool
     let usesTouchMode: Bool
     @Binding var pictureSize: CGSize?
     @Environment(ClientViewModel.self) private var client
@@ -83,6 +87,10 @@ private struct StreamViewRepresentable: UIViewRepresentable {
     func makeUIView(context: Context) -> StreamView {
         let view = StreamView()
         view.send = { [weak client] in client?.sendInput($0) }
+        view.onActivate = { [weak client, weak view] in
+            guard let id = view?.displayID else { return }
+            client?.focusDisplay(id)
+        }
         view.switchDisplay = { [weak client] offset in
             if offset > 0 { client?.selectNextDisplay() } else { client?.selectPreviousDisplay() }
         }
@@ -95,6 +103,8 @@ private struct StreamViewRepresentable: UIViewRepresentable {
         view.usesTouchMode = usesTouchMode
         if display.aspectRatio > 0 { view.contentAspect = display.aspectRatio }
         view.setSoftKeyboardVisible(showsKeyboard)
+        view.takesFocus = isFocused
+        if isFocused, isInteractive, view.window != nil, !view.isFirstResponder { view.becomeFirstResponder() }
         let binding = $pictureSize
         view.renderer.onSizeChange = { [weak view] size in
             guard size.height > 0 else { return }

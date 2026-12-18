@@ -29,6 +29,11 @@ final class ClientViewModel {
     var displays: [DisplayInfo] = []
     var selectedDisplayID: UInt32?
     var showsAllDisplays = false
+    /// A second display shown next to the selected one; nil shows one display.
+    var splitDisplayID: UInt32?
+    var splitAxis: SplitAxis
+    /// The pane that takes the keyboard in a split.
+    var focusedDisplayID: UInt32?
     var subscriptions: [StreamKey: UInt8] = [:]
     var streamsAudio: Bool
     var usesTouchMode: Bool
@@ -65,6 +70,7 @@ final class ClientViewModel {
         streamsAudio = defaults.bool(forKey: MiragePreferences.Key.streamsAudio)
         usesTouchMode = defaults.bool(forKey: MiragePreferences.Key.usesTouchMode)
         matchesDeviceResolution = defaults.bool(forKey: MiragePreferences.Key.matchesDeviceResolution)
+        splitAxis = defaults.string(forKey: MiragePreferences.Key.splitAxis).flatMap(SplitAxis.init(rawValue:)) ?? .sideBySide
     }
 
     var isConnected: Bool {
@@ -173,6 +179,7 @@ final class ClientViewModel {
         case .nextDisplay: selectNextDisplay()
         case .previousDisplay: selectPreviousDisplay()
         case .toggleAllDisplays: toggleAllDisplays()
+        case .toggleSplit: toggleSplit()
         case .disconnect: disconnect()
         case .cancelPairing: cancelPairing()
         }

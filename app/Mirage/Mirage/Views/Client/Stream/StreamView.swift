@@ -21,6 +21,10 @@ final class StreamView: UIView, UIKeyInput {
     var send: (InputEvent) -> Void = { _ in }
     /// Three-finger swipes switch displays: +1 next, -1 previous.
     var switchDisplay: (Int) -> Void = { _ in }
+    /// Called when a touch lands, so a split knows which pane to send the keyboard to.
+    var onActivate: () -> Void = {}
+    /// Whether this view takes the keyboard when it appears; a split's other pane doesn't.
+    var takesFocus = true
     var isInteractive = true {
         didSet { gestureRecognizers?.forEach { $0.isEnabled = isInteractive } }
     }
@@ -70,7 +74,7 @@ final class StreamView: UIView, UIKeyInput {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        if window != nil, isInteractive { becomeFirstResponder() }
+        if window != nil, isInteractive, takesFocus { becomeFirstResponder() }
     }
 
     // MARK: Coordinates

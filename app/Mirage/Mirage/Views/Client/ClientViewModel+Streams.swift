@@ -17,6 +17,8 @@ struct StreamKey: Hashable {
 extension ClientViewModel {
     func selectDisplay(_ id: UInt32) {
         selectedDisplayID = id
+        focusedDisplayID = id
+        splitDisplayID = nil
         showsAllDisplays = false
         updateSubscriptions()
     }
@@ -111,6 +113,7 @@ extension ClientViewModel {
         } else if selectedDisplayID.map({ id in !list.contains { $0.id == id } }) ?? true {
             selectedDisplayID = (list.first(where: \.isMain) ?? list.first)?.id
         }
+        if let split = splitDisplayID, !list.contains(where: { $0.id == split }) || split == selectedDisplayID { splitDisplayID = nil }
         updateSubscriptions()
     }
 
@@ -122,6 +125,7 @@ extension ClientViewModel {
             wanted += displays.map { StreamKey(displayID: $0.id, role: .thumbnail) }
         } else if let id = selectedDisplayID {
             wanted.append(StreamKey(displayID: id, role: .main))
+            if let split = splitDisplay?.id { wanted.append(StreamKey(displayID: split, role: .main)) }
         }
         if let id = externalDisplayID { wanted.append(StreamKey(displayID: id, role: .external)) }
 
@@ -133,7 +137,7 @@ extension ClientViewModel {
         for key in wanted where subscriptions[key] == nil {
             let channel = allocateChannel()
             let box: (Int, Int) = switch key.role {
-            case .main: (profile.screenPixelWidth, profile.screenPixelHeight)
+            case .main: mainStreamBox(profile)
             case .thumbnail: (960, 600)
             case .external: (Int(externalScreenSize?.width ?? 3840), Int(externalScreenSize?.height ?? 2160))
             }

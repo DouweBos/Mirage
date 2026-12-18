@@ -61,6 +61,10 @@ extension StreamView: UIGestureRecognizerDelegate, UIPointerInteractionDelegate 
 
     /// Clicks and drags from a trackpad or mouse arrive as indirect-pointer touches, with the button that's down.
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        if isInteractive {
+            if !isFirstResponder { becomeFirstResponder() }
+            onActivate()
+        }
         guard isInteractive, let touch = touches.first(where: { $0.type == .indirectPointer }) else {
             return super.touchesBegan(touches, with: event)
         }

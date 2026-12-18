@@ -48,6 +48,19 @@ enum StageStories {
             GalleryStory("stage/immersive", orientation: .landscape, configure: { $0.pairAll() }, setup: { await $0.connectFirst() }) {
                 DisplayStageView(host: MockData.hosts[0], startsImmersive: true)
             },
+            GalleryStory("stage/split", orientation: .landscape, configure: { $0.pairAll() }, setup: { stage in
+                await stage.connectFirst()
+                stage.client.toggleSplit()
+            }) {
+                ClientRootView()
+            },
+            GalleryStory("stage/split-stacked", configure: { $0.pairAll() }, setup: { stage in
+                await stage.connectFirst()
+                stage.client.setSplitAxis(.stacked)
+                stage.client.toggleSplit()
+            }) {
+                ClientRootView()
+            },
             GalleryStory("stage/display-portrait", configure: { $0.pairAll() }, setup: { await $0.connectFirst() }) {
                 ClientRootView()
             },
