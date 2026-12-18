@@ -24,14 +24,28 @@ struct MirageApp: App {
         HostScenes(delegate: appDelegate, colorScheme: colorScheme)
         #else
         WindowGroup {
-            ClientRootView()
-                .environment(client)
-                .preferredColorScheme(colorScheme)
-                .task { await client.start() }
+            #if DEBUG
+            if GalleryMode.isActive {
+                GalleryRoot()
+            } else {
+                clientRoot
+            }
+            #else
+            clientRoot
+            #endif
         }
         .commands {
             MirageCommands(client: client)
         }
         #endif
     }
+
+    #if os(iOS)
+    private var clientRoot: some View {
+        ClientRootView()
+            .environment(client)
+            .preferredColorScheme(colorScheme)
+            .task { await client.start() }
+    }
+    #endif
 }

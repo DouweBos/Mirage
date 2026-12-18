@@ -60,6 +60,15 @@ Dev launch flags: `-MirageMockHost YES` runs on fixtures with no network (the ho
 
 End to end on this Mac: launch the host with `-MirageTestPattern YES -MirageDryRunInput YES -MiragePairingCode 123456`, then the client in a simulator you booted yourself with `-MirageAction connectFirstHost -MiragePairingCode 123456`. Build the simulator app signed (`CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM=`), not with `CODE_SIGNING_ALLOWED=NO`; unsigned builds have no Keychain.
 
+## Gallery (iOS)
+
+`scripts/gallery.sh [filter] [--device ipad|iphone|both|"<device type>"] [--theme dark|light] [--no-build] [--browse]` renders the client's stories (`app/Mirage/Mirage/Gallery/Stories/`) to PNGs, dark and light, on a simulator of its own per checkout (default iPad Pro 11-inch (M5)), and prints one path per line; `--browse` leaves the gallery up as a tappable list. Read the PNGs to review a design: compiling is not a design review.
+
+- Every screen state and component has a story: the host list, pairing, connecting and reconnecting, the stage (one display, all displays, notice, waiting for video), the external display, Settings, and `design/theme` (every token and type style).
+- Stories run on the mocks and drive the real `ClientViewModel` into a state through its functions (`configure` sets the mocks, `setup` acts); no state is faked in the views. Streams show a still Mac desktop (`GalleryDesktop`) instead of video.
+- A UI change adds or updates its story and runs `scripts/gallery.sh <id> --device both` before it's done, looking at both themes.
+- Landscape stories rotate on iPhone; windowed iPadOS refuses programmatic rotation, so on iPad they render in a landscape-sized window of their own.
+
 Never pair with, stream from or send input to a real Mac other than the one you're on while testing; use `-MirageMockHost YES`.
 
 Releases: run the Release workflow on `main` with a `beta` or `production` channel. Two legs build in parallel with one version and build number: `fastlane mac release` signs, notarizes and appends Mirage Host to the Sparkle appcast served through houwert.dev/mirage/updates; `fastlane ios testflight` uploads the iPhone and iPad app to TestFlight. Once both pass, `fastlane mac publish` tags, writes the changelog (production) and creates the GitHub release.

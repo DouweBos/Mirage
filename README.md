@@ -39,6 +39,8 @@ xcodebuild -project Mirage.xcodeproj -scheme Mirage -derivedDataPath build \
   -destination 'generic/platform=iOS Simulator' build
 ```
 
+`scripts/gallery.sh` renders every screen of the iPhone and iPad app to PNGs on a simulator of its own (see `CLAUDE.md`).
+
 Or open `app/Mirage/Mirage.xcodeproj` in Xcode and run the `Mirage` scheme on My Mac (the host) or an iPhone or iPad (the client). To sign with your own team, create `app/Mirage/Config/Mirage.local.xcconfig` (gitignored) with your `DEVELOPMENT_TEAM` and a `MIRAGE_BUNDLE_ID_PREFIX` of your own. It pulls in MirageKit from `Packages/MirageKit` as a local package; the only remote dependency is [Sparkle](https://github.com/sparkle-project/Sparkle), on macOS only.
 
 ## MirageKit

@@ -80,6 +80,8 @@ final class MockHostConnection: HostConnectionProtocol {
     var code = MockData.pairingCode
     var displays = MockData.displays
     var failsToConnect = false
+    /// Connecting never finishes, to show the connecting and reconnecting states.
+    var hangs = false
     var pairedHosts: [HostEndpoint] = []
     private(set) var sent: [WireMessage] = []
     private(set) var disconnectCount = 0
@@ -89,6 +91,7 @@ final class MockHostConnection: HostConnectionProtocol {
 
     func connect(to host: HostEndpoint) async throws -> ConnectStage {
         if failsToConnect { throw MirageError.hostUnreachable(name: host.name) }
+        while hangs { try await Task.sleep(for: .seconds(1)) }
         guard pairedHosts.contains(where: { $0.id == host.id }) else {
             pendingHost = host
             return .needsCode

@@ -25,6 +25,8 @@ struct StreamSurface: View {
             }
             #endif
         }
+        // The stream view has no size of its own; in a scroll view it would collapse without this.
+        .aspectRatio(display.aspectRatio > 0 ? display.aspectRatio : 16 / 10, contentMode: .fit)
         .onChange(of: channel) { hasPicture = false }
     }
 

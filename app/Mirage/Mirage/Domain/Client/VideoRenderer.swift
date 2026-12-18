@@ -72,6 +72,24 @@ nonisolated final class VideoRenderer: @unchecked Sendable {
         }
     }
 
+    #if DEBUG
+    /// The gallery shows a still of a Mac desktop where video would be, so screens render without a Mac.
+    @MainActor func showStill(_ image: CGImage) {
+        let still = layer.sublayers?.first { $0.name == "still" } ?? {
+            let still = CALayer()
+            still.name = "still"
+            still.contentsGravity = .resizeAspect
+            layer.addSublayer(still)
+            return still
+        }()
+        still.contents = image
+        still.frame = layer.bounds
+        let newSize = CGSize(width: image.width, height: image.height)
+        lock.withLock { size = newSize }
+        onSizeChange?(newSize)
+    }
+    #endif
+
     private static func format(for packet: VideoPacket) -> CMVideoFormatDescription? {
         guard !packet.parameterSets.isEmpty else { return nil }
         let pointers = packet.parameterSets.map { set -> UnsafeMutablePointer<UInt8> in
@@ -155,6 +173,13 @@ nonisolated final class VideoRouter: @unchecked Sendable {
         let renderer = lock.withLock { renderers[packet.channel]?.renderer }
         renderer?.enqueue(packet)
     }
+
+    #if DEBUG
+    @MainActor func showStill(_ image: CGImage, on channel: UInt8) {
+        let renderer = lock.withLock { renderers[channel]?.renderer }
+        renderer?.showStill(image)
+    }
+    #endif
 
     private func requestKeyframe(_ channel: UInt8) {
         let requester = lock.withLock { keyframeRequester }

@@ -64,6 +64,7 @@ final class StreamView: UIView, UIKeyInput {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         renderer.layer.frame = CGRect(x: zoomOffset.x, y: zoomOffset.y, width: bounds.width * zoomScale, height: bounds.height * zoomScale)
+        renderer.layer.sublayers?.forEach { $0.frame = renderer.layer.bounds }
         CATransaction.commit()
     }
 
