@@ -3,8 +3,8 @@
     {
       "value" : {
         "linear-gradient" : [
-          "srgb:0.50588,0.54902,0.97255,1.00000",
-          "srgb:0.26275,0.21961,0.79216,1.00000"
+          "srgb:0.35686,0.29412,0.90980,1.00000",
+          "srgb:0.22745,0.16863,0.69020,1.00000"
         ],
         "orientation" : {
           "start" : {
@@ -22,8 +22,8 @@
       "appearance" : "dark",
       "value" : {
         "linear-gradient" : [
-          "srgb:0.19216,0.18039,0.50588,1.00000",
-          "srgb:0.11765,0.10588,0.29412,1.00000"
+          "srgb:0.10980,0.08627,0.31373,1.00000",
+          "srgb:0.05490,0.04314,0.16471,1.00000"
         ],
         "orientation" : {
           "start" : {
@@ -42,22 +42,77 @@
     {
       "layers" : [
         {
-          "glass" : false,
+          "glass" : true,
           "image-name-specializations" : [
             {
-              "value" : "glyph-light.png"
+              "value" : "screen-light.png"
             },
             {
               "appearance" : "dark",
-              "value" : "glyph-dark.png"
+              "value" : "screen-dark.png"
             }
           ],
-          "name" : "glyph"
+          "name" : "screen",
+          "opacity" : 0.59999999999999998
+        }
+      ],
+      "shadow" : {
+        "kind" : "layer-color",
+        "opacity" : 0.5
+      },
+      "specular" : true,
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.59999999999999998
+      }
+    },
+    {
+      "layers" : [
+        {
+          "glass" : true,
+          "image-name-specializations" : [
+            {
+              "value" : "haze-light.png"
+            },
+            {
+              "appearance" : "dark",
+              "value" : "haze-dark.png"
+            }
+          ],
+          "name" : "haze",
+          "opacity" : 1
         }
       ],
       "shadow" : {
         "kind" : "neutral",
-        "opacity" : 0.5
+        "opacity" : 0.34999999999999998
+      },
+      "specular" : true,
+      "translucency" : {
+        "enabled" : false,
+        "value" : 0.5
+      }
+    },
+    {
+      "layers" : [
+        {
+          "glass" : false,
+          "image-name-specializations" : [
+            {
+              "value" : "glow-light.png"
+            },
+            {
+              "appearance" : "dark",
+              "value" : "glow-dark.png"
+            }
+          ],
+          "name" : "glow",
+          "opacity" : 1
+        }
+      ],
+      "shadow" : {
+        "kind" : "none",
+        "opacity" : 0
       },
       "specular" : false,
       "translucency" : {

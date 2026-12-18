@@ -8,11 +8,15 @@ import UniformTypeIdentifiers
 struct Appearance {
     let name: String
     let background: (top: String, bottom: String)
+    /// Violet, pink and blue light pooling over the background, like the app's glow.
+    let glow: (primary: String, secondary: String, tertiary: String)
     let glyph: String
 }
 
-let light = Appearance(name: "light", background: ("#818CF8", "#4338CA"), glyph: "#FFFFFF")
-let dark = Appearance(name: "dark", background: ("#312E81", "#1E1B4B"), glyph: "#A5B4FC")
+let light = Appearance(name: "light", background: ("#5B4BE8", "#3A2BB0"),
+                       glow: ("#8F7CFF", "#FF7DB0", "#5CC8FF"), glyph: "#FFFFFF")
+let dark = Appearance(name: "dark", background: ("#1C1650", "#0E0B2A"),
+                      glow: ("#4A3BD0", "#8A2C7E", "#16658A"), glyph: "#D9D4FF")
 let gradientAngle: CGFloat = 20 // degrees off vertical, top-left → bottom-right
 
 // MARK: - Glyph (designed on the 1024 macOS grid, y down, body at 100...924)
@@ -33,12 +37,15 @@ func shimmer(y: CGFloat, from x0: CGFloat, to x1: CGFloat, amplitude: CGFloat) -
     return p
 }
 
-/// A display floating over shimmering lines: the Mac's screen, seen somewhere else.
-func glyph() -> CGPath {
-    let screen = CGPath(roundedRect: CGRect(x: 232, y: 196, width: 560, height: 370), cornerWidth: 56, cornerHeight: 56, transform: nil)
+/// The Mac's screen: a solid pane that Liquid Glass turns into frosted glass.
+func screen() -> CGPath {
+    CGPath(roundedRect: CGRect(x: 216, y: 188, width: 592, height: 392), cornerWidth: 64, cornerHeight: 64, transform: nil)
+}
+
+/// Shimmering lines under the screen, like heat haze: the screen seen somewhere else.
+func haze() -> CGPath {
     let glyph = CGMutablePath()
-    glyph.addPath(screen.copy(strokingWithWidth: 56, lineCap: .round, lineJoin: .round, miterLimit: 10))
-    let lines: [(y: CGFloat, inset: CGFloat, width: CGFloat)] = [(664, 232, 44), (740, 302, 36), (808, 372, 28)]
+    let lines: [(y: CGFloat, inset: CGFloat, width: CGFloat)] = [(672, 232, 44), (748, 302, 36), (816, 372, 28)]
     for line in lines {
         let wave = shimmer(y: line.y, from: line.inset, to: 1024 - line.inset, amplitude: 34)
         glyph.addPath(wave.copy(strokingWithWidth: line.width, lineCap: .round, lineJoin: .round, miterLimit: 10))
@@ -58,24 +65,48 @@ func color(_ hex: String) -> CGColor {
     return CGColor(srgbRed: c[0], green: c[1], blue: c[2], alpha: 1)
 }
 
-/// Icon Composer's canvas is the icon body, so the 824 grid body is scaled up to fill 1024.
-func writeGlyph(_ appearance: Appearance, to url: URL) throws {
-    let size = 1024
-    let ctx = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0,
-                        space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-    let scale: CGFloat = 1024 / 824
-    ctx.translateBy(x: 512, y: 512)
-    ctx.scaleBy(x: scale, y: -scale)
-    ctx.translateBy(x: -512, y: -512)
-    ctx.addPath(glyph())
-    ctx.setFillColor(color(appearance.glyph))
-    ctx.fillPath()
+func canvas() -> CGContext {
+    CGContext(data: nil, width: 1024, height: 1024, bitsPerComponent: 8, bytesPerRow: 0,
+              space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+}
 
+func write(_ ctx: CGContext, to url: URL) throws {
     guard let dest = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else {
         throw CocoaError(.fileWriteUnknown)
     }
     CGImageDestinationAddImage(dest, ctx.makeImage()!, nil)
     guard CGImageDestinationFinalize(dest) else { throw CocoaError(.fileWriteUnknown) }
+}
+
+/// Icon Composer's canvas is the icon body, so the 824 grid body is scaled up to fill 1024.
+func writeShape(_ path: CGPath, color hex: String, alpha: CGFloat, to url: URL) throws {
+    let ctx = canvas()
+    let scale: CGFloat = 1024 / 824
+    ctx.translateBy(x: 512, y: 512)
+    ctx.scaleBy(x: scale, y: -scale)
+    ctx.translateBy(x: -512, y: -512)
+    ctx.addPath(path)
+    ctx.setFillColor(color(hex).copy(alpha: alpha)!)
+    ctx.fillPath()
+    try write(ctx, to: url)
+}
+
+/// Three soft pools of light, placed like the app's glow backdrop.
+func writeGlow(_ appearance: Appearance, to url: URL) throws {
+    let ctx = canvas()
+    let pools: [(hex: String, center: CGPoint, radius: CGFloat)] = [
+        (appearance.glow.primary, point(180, 860), 760),
+        (appearance.glow.tertiary, point(900, 900), 560),
+        (appearance.glow.secondary, point(860, 120), 720),
+    ]
+    for pool in pools {
+        let c = color(pool.hex)
+        let gradient = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: [c, c.copy(alpha: 0)!] as CFArray,
+                                  locations: [0, 1])!
+        ctx.drawRadialGradient(gradient, startCenter: pool.center, startRadius: 0, endCenter: pool.center, endRadius: pool.radius,
+                               options: [])
+    }
+    try write(ctx, to: url)
 }
 
 func srgbString(_ hex: String) -> String {
@@ -97,22 +128,43 @@ let bundle = CommandLine.arguments.count > 1
 let assets = bundle.appendingPathComponent("Assets")
 try FileManager.default.createDirectory(at: assets, withIntermediateDirectories: true)
 
+for old in (try? FileManager.default.contentsOfDirectory(atPath: assets.path)) ?? [] {
+    try FileManager.default.removeItem(at: assets.appendingPathComponent(old))
+}
 for appearance in [light, dark] {
-    try writeGlyph(appearance, to: assets.appendingPathComponent("glyph-\(appearance.name).png"))
+    try writeGlow(appearance, to: assets.appendingPathComponent("glow-\(appearance.name).png"))
+    try writeShape(screen(), color: appearance.glyph, alpha: 1, to: assets.appendingPathComponent("screen-\(appearance.name).png"))
+    try writeShape(haze(), color: appearance.glyph, alpha: 1, to: assets.appendingPathComponent("haze-\(appearance.name).png"))
+}
+
+func layer(_ name: String, glass: Bool, opacity: Double = 1) -> [String: Any] {
+    ["name": name, "glass": glass, "opacity": opacity,
+     "image-name-specializations": [["value": "\(name)-light.png"], ["appearance": "dark", "value": "\(name)-dark.png"]]]
 }
 
 let icon: [String: Any] = [
     "fill-specializations": [["value": fill(light)], ["appearance": "dark", "value": fill(dark)]],
-    "groups": [[
-        "layers": [[
-            "name": "glyph",
-            "glass": false,
-            "image-name-specializations": [["value": "glyph-light.png"], ["appearance": "dark", "value": "glyph-dark.png"]],
-        ]],
-        "shadow": ["kind": "neutral", "opacity": 0.5],
-        "specular": false,
-        "translucency": ["enabled": false, "value": 0.5],
-    ]],
+    // Front group first: the glass screen floats over the haze, which sits on the glow.
+    "groups": [
+        [
+            "layers": [layer("screen", glass: true, opacity: 0.6)],
+            "shadow": ["kind": "layer-color", "opacity": 0.5],
+            "specular": true,
+            "translucency": ["enabled": true, "value": 0.6],
+        ],
+        [
+            "layers": [layer("haze", glass: true)],
+            "shadow": ["kind": "neutral", "opacity": 0.35],
+            "specular": true,
+            "translucency": ["enabled": false, "value": 0.5],
+        ],
+        [
+            "layers": [layer("glow", glass: false)],
+            "shadow": ["kind": "none", "opacity": 0],
+            "specular": false,
+            "translucency": ["enabled": false, "value": 0.5],
+        ],
+    ],
     "supported-platforms": ["squares": "shared"],
 ]
 let json = try JSONSerialization.data(withJSONObject: icon, options: [.prettyPrinted, .sortedKeys])
