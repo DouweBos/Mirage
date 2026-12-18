@@ -43,10 +43,10 @@ import Observation
 @Observable
 final class HostViewModel {
     private(set) var displays: [DisplayInfo] = []
-    private(set) var pairingCode: PairingCode
+    private(set) var pairingRequest: PairingRequest?
 
-    func regeneratePairingCode() {
-        pairingCode = .random()
+    func cancelPairing() {
+        server.cancelPairing()
     }
 }
 ```
@@ -65,8 +65,10 @@ final class HostViewModel {
   explicitly `@MainActor @Observable`.
 - Value types that cross threads (everything in MirageKit's protocol, network
   callbacks) are `nonisolated` and `Sendable`.
-- Network and display callbacks reach the ViewModels through `AsyncStream`s;
-  never `DispatchQueue.main.async`.
+- Network and display callbacks reach the ViewModels through `AsyncStream`s.
+- The media path (capture, encode, send, receive, decode, audio) is `nonisolated` classes
+  guarding their state with a lock, and never waits on the main actor. Control messages
+  hop to the main actor at the network edge (`FramedConnection`'s handler), nowhere else.
 
 ---
 

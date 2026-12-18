@@ -4,15 +4,18 @@ Use your Mac from your iPhone or iPad, smoothly and with every display, over you
 
 Mirage streams a Mac's screen to an iPhone or iPad and sends its input back, so it feels like sitting at the Mac. It's built for one person on their own home network: no accounts, no cloud, no relay servers. The full brief is in [docs/PRODUCT.md](docs/PRODUCT.md).
 
-- **Mirage Host** (macOS): a menu bar app on the Mac being controlled. It advertises the Mac over Bonjour, shows the pairing code and lists the displays an iPhone or iPad can show.
-- **Mirage** (iOS and iPadOS): finds Macs on the network, pairs with a 6-digit code once, and shows one display or all of them.
+- **Mirage Host** (macOS): a menu bar app on the Mac being controlled. It advertises the Mac over Bonjour, shows a code when a new device pairs, captures and encodes its displays, and turns the client's input into real keyboard, mouse and trackpad events.
+- **Mirage** (iOS and iPadOS): finds Macs on the network, pairs once with the code the Mac shows, shows one display or all of them, and sends keyboard, trackpad, mouse and touch input back.
 
 ## Features
 
-- Automatic discovery over Bonjour; first-time pairing with a code shown on the Mac
-- Every display of the Mac, switched with a gesture or Control-Option-[ / ]
-- Opens at login on the Mac
-- Planned: hardware HEVC streaming at 60–120 fps with adaptive bitrate, keyboard/trackpad/touch input, virtual displays at the device's resolution, clipboard and audio, Wake-on-LAN
+- Hardware HEVC (or H.264) streaming at up to 120 fps via ScreenCaptureKit and VideoToolbox, with low-latency rate control and adaptation that drops bitrate, then resolution, before frame rate
+- Every display of the Mac: switch with a three-finger swipe or Control-Option-[ / ], see all at once, or show another on a monitor attached to the iPad
+- A hardware keyboard with Mac shortcuts passed through (Cmd-Tab, Cmd-Space, Cmd-Q, Ctrl-arrows), the on-screen keyboard, trackpad and mouse with right-click and scroll momentum, and touch or trackpad-style fingers with pinch to zoom
+- An extra Mac display at the device's exact resolution
+- Clipboard sync both ways and optional sound
+- Bonjour discovery, end-to-end encryption (X25519 + ChaCha20-Poly1305) and pairing by a code only the Mac shows
+- Reconnects after Wi-Fi drops and sleep, reopens the last Mac, keeps the display awake while watched, Wake-on-LAN for paired Macs, opens at login
 
 ## Download
 
@@ -62,16 +65,19 @@ app/Mirage/Mirage/
 ├── Commands/        # MirageAction and the client's Display menu
 ├── Components/      # Mirage-specific reusable views (DisplayRow)
 ├── DesignSystem/    # Theme tokens, cards, banners, empty states
+├── Bridging/        # CGVirtualDisplay declarations (macOS only)
 ├── Domain/          # Service protocols and live implementations
-│   ├── HostServicesProtocol    # Display provider, advertiser, browser, connection
-│   ├── BonjourHostAdvertiser   # Makes the Mac findable (Network.framework)
-│   ├── BonjourHostBrowser      # Finds Macs on the LAN
+│   ├── HostServicesProtocol    # Every protocol the ViewModels depend on
+│   ├── Network/     # FramedConnection (TCP + sealed frames), identity and trust stores, clipboard
+│   ├── Host/        # macOS: HostServer and HostSession, capture, encoder, input, audio, virtual display
+│   ├── Client/      # Bonjour browser, LiveHostConnection, video renderer and router, audio player
 │   └── SystemDisplayProvider   # The Mac's displays (CoreGraphics, macOS only)
 ├── Models/          # App-only value types
 ├── Mocks/           # Mock services and fixtures for previews, tests and -MirageMockHost
 ├── Views/
-│   ├── Host/        # Mirage Host: menu bar scenes, status, pairing code (macOS)
-│   ├── Client/      # The iPhone and iPad client: host list, pairing, display stage
+│   ├── Host/        # Mirage Host: menu bar scenes, status, pairing, permissions (macOS)
+│   ├── Client/      # The client: host list, pairing, display stage, external display
+│   │   └── Stream/  # StreamView: the stream's layer and every kind of input (iOS)
 │   └── Settings/    # Settings and preferences
 ├── Updates/         # Sparkle (macOS only)
 └── Utilities/       # Launch options
@@ -81,16 +87,20 @@ app/Mirage/Mirage/
 
 - **One multiplatform target**: macOS builds Mirage Host, iOS and iPadOS the client. Platform splits sit behind `#if os(...)` at the edges only.
 - **MirageKit**: the protocol, pairing and bitrate logic live in `Packages/MirageKit` (see above).
-- **Protocol-driven**: ViewModels depend on `HostBrowserProtocol`, `HostConnectionProtocol`, `DisplayProviderProtocol` and `HostAdvertiserProtocol`, with `Mock*` implementations for previews and tests.
+- **Protocol-driven**: ViewModels depend on `HostServerProtocol`, `HostPermissionsProtocol`, `DisplayProviderProtocol`, `HostBrowserProtocol`, `HostConnectionProtocol` and `ClipboardProtocol`, with `Mock*` implementations for previews and tests.
+- **Media off the main actor**: video and audio go from the network queue straight to the encoder, the `VideoRouter` and the audio player; only control messages reach the main actor.
 - **Observable ViewModels**: `HostViewModel` and `ClientViewModel` are `@MainActor @Observable`, injected with `.environment()`.
 - **Streams in, functions out**: services report through `AsyncStream`s; views change state only through ViewModel functions and `handle(_:)`.
 
 ### Data Flow
 
 ```
-Mac displays / Bonjour  →  Domain services  →  AsyncStream  →  ViewModels  →  Views
-                              (protocols)                     (@Observable)  (SwiftUI)
-Touch/keys  →  ClientViewModel  →  HostConnection  →  WireMessage / MessageFramer  →  Mirage Host
+Mac:     SCStream → StreamPipeline → VideoEncoder → VideoPacket ┐
+                                                                  ├ FramedConnection (TCP, ChaCha20-Poly1305)
+iPhone:  StreamView input → ClientViewModel → .input(InputEvent) ┘
+Mac:     HostSession → InputInjector (CGEvent)
+iPhone:  LiveHostConnection → VideoRouter → VideoRenderer (AVSampleBufferDisplayLayer)
+Control: HostServer / LiveHostConnection → AsyncStream → ViewModels → Views
 ```
 
 ## License

@@ -1,6 +1,6 @@
 # Mirage
 
-Use your Mac from your iPhone or iPad over the local network. One SwiftUI app target: on macOS it is **Mirage Host**, a menu bar app that advertises the Mac over Bonjour, shows the pairing code and will capture and stream its displays; on iOS and iPadOS it is the **Mirage** client that finds Macs, pairs once with a 6-digit code and shows their displays. The product brief is `docs/PRODUCT.md`.
+Use your Mac from your iPhone or iPad over the local network. One SwiftUI app target: on macOS it is **Mirage Host**, a menu bar app that advertises the Mac over Bonjour, pairs new devices with a code it shows, captures and encodes its displays and injects the client's input; on iOS and iPadOS it is the **Mirage** client that finds Macs, pairs once, shows their displays and sends input back. The product brief is `docs/PRODUCT.md`.
 
 ## Repo layout
 
@@ -56,7 +56,9 @@ xcodebuild -project Mirage.xcodeproj -scheme Mirage -derivedDataPath build -dest
 
 Launch the Mac build with `open -n build/Build/Products/Debug/Mirage.app`. Lint with `swiftlint` from `app/Mirage`. UI tests run only on request; they take over the screen. For local builds without a paid account, append `CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM=`.
 
-Dev launch flags: `-MirageMockHost YES` runs on fixtures with no network (the host shows two displays and code `123 456`; the client finds two Macs and accepts that code). `-MirageHostWindow YES` (macOS) shows the menu bar item's content in a window, since the menu bar window can't be opened from a script. `-MirageAction <MirageAction rawValue>` runs an action once started (e.g. `connectFirstHost`, `nextDisplay`, `regeneratePairingCode`). `-MirageAppearance dark|light` forces an appearance.
+Dev launch flags: `-MirageMockHost YES` runs on fixtures with no network (the host shows two displays and a pairing request with code `123 456`; the client finds two Macs and accepts that code). `-MirageHostWindow YES` (macOS) shows the menu bar item's content in a window, since the menu bar window can't be opened from a script. `-MirageAction <MirageAction rawValue>` runs an action once started (e.g. `connectFirstHost`, `nextDisplay`, `cancelPairing`). `-MirageAppearance dark|light` forces an appearance. `-MirageTestPattern YES` (macOS) streams moving color bars instead of the screen, so no Screen Recording permission is needed. `-MirageDryRunInput YES` (macOS) logs input instead of posting it. `-MiragePairingCode 123456` fixes the host's code and makes the client submit it by itself.
+
+End to end on this Mac: launch the host with `-MirageTestPattern YES -MirageDryRunInput YES -MiragePairingCode 123456`, then the client in a simulator you booted yourself with `-MirageAction connectFirstHost -MiragePairingCode 123456`. Build the simulator app signed (`CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM=`), not with `CODE_SIGNING_ALLOWED=NO`; unsigned builds have no Keychain.
 
 Never pair with, stream from or send input to a real Mac other than the one you're on while testing; use `-MirageMockHost YES`.
 
