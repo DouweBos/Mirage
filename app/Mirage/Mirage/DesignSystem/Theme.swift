@@ -12,7 +12,8 @@ enum Theme {
     static let border = Color(.border)
     static let textPrimary = Color(.textPrimary)
     static let textSecondary = Color(.textSecondary)
-    static let accent = Color.accentColor
+    /// The asset itself, not `Color.accentColor`, which on macOS follows the system accent.
+    static let accent = Color(.accent)
     static let success = Color(.success)
     static let warning = Color(.warning)
     static let danger = Color(.danger)
