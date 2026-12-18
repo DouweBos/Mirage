@@ -155,6 +155,12 @@ final class StreamView: UIView, UIKeyInput {
 
     override var canBecomeFirstResponder: Bool { isInteractive }
 
+    override func becomeFirstResponder() -> Bool {
+        let became = super.becomeFirstResponder()
+        if became { RawMouse.shared.target = self }
+        return became
+    }
+
     override func resignFirstResponder() -> Bool {
         releaseKeys()
         return super.resignFirstResponder()
