@@ -16,7 +16,11 @@ struct HostScenes: Scene {
                 .environment(delegate.updater)
                 .preferredColorScheme(colorScheme)
         } label: {
-            Image(systemName: delegate.host.statusSymbol)
+            if let glyph = delegate.host.menuBarGlyph {
+                Image(glyph)
+            } else {
+                Image(systemName: delegate.host.statusSymbol)
+            }
         }
         .menuBarExtraStyle(.window)
 

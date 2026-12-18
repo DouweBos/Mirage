@@ -43,12 +43,13 @@ func screen() -> CGPath {
 }
 
 /// Shimmering lines under the screen, like heat haze: the screen seen somewhere else.
-func haze() -> CGPath {
+/// `weight` thickens the lines for the menu bar, where the icon's hairlines would vanish.
+func haze(weight: CGFloat = 1) -> CGPath {
     let glyph = CGMutablePath()
     let lines: [(y: CGFloat, inset: CGFloat, width: CGFloat)] = [(672, 232, 44), (748, 302, 36), (816, 372, 28)]
     for line in lines {
         let wave = shimmer(y: line.y, from: line.inset, to: 1024 - line.inset, amplitude: 34)
-        glyph.addPath(wave.copy(strokingWithWidth: line.width, lineCap: .round, lineJoin: .round, miterLimit: 10))
+        glyph.addPath(wave.copy(strokingWithWidth: line.width * weight, lineCap: .round, lineJoin: .round, miterLimit: 10))
     }
     return glyph
 }
@@ -136,6 +137,39 @@ for appearance in [light, dark] {
     try writeShape(screen(), color: appearance.glyph, alpha: 1, to: assets.appendingPathComponent("screen-\(appearance.name).png"))
     try writeShape(haze(), color: appearance.glyph, alpha: 1, to: assets.appendingPathComponent("haze-\(appearance.name).png"))
 }
+
+// MARK: - Menu bar
+
+/// The app icon's glyph as a vector template for the menu bar: an outlined screen while waiting, filled once a device is connected.
+func writeMenuBarGlyph(filled: Bool, named name: String) throws {
+    let set = root.appendingPathComponent("app/Mirage/Mirage/Assets.xcassets/\(name).imageset")
+    try FileManager.default.createDirectory(at: set, withIntermediateDirectories: true)
+    let crop = CGRect(x: 180, y: 150, width: 664, height: 726)
+    var box = CGRect(x: 0, y: 0, width: 18 * crop.width / crop.height, height: 18)
+    let url = set.appendingPathComponent("\(name).pdf")
+    guard let ctx = CGContext(url as CFURL, mediaBox: &box, nil) else { throw CocoaError(.fileWriteUnknown) }
+    ctx.beginPDFPage(nil)
+    ctx.scaleBy(x: box.height / crop.height, y: -box.height / crop.height)
+    ctx.translateBy(x: -crop.minX, y: -crop.maxY)
+    let glyph = CGMutablePath()
+    glyph.addPath(filled ? screen() : screen().copy(strokingWithWidth: 56, lineCap: .round, lineJoin: .round, miterLimit: 10))
+    glyph.addPath(haze(weight: 1.1))
+    ctx.addPath(glyph)
+    ctx.setFillColor(CGColor(gray: 0, alpha: 1))
+    ctx.fillPath()
+    ctx.endPDFPage()
+    ctx.closePDF()
+    let contents: [String: Any] = [
+        "images": [["filename": "\(name).pdf", "idiom": "universal"]],
+        "info": ["author": "xcode", "version": 1],
+        "properties": ["preserves-vector-representation": true, "template-rendering-intent": "template"],
+    ]
+    try JSONSerialization.data(withJSONObject: contents, options: [.prettyPrinted, .sortedKeys])
+        .write(to: set.appendingPathComponent("Contents.json"))
+}
+
+try writeMenuBarGlyph(filled: false, named: "MenuBarWaiting")
+try writeMenuBarGlyph(filled: true, named: "MenuBarConnected")
 
 func layer(_ name: String, glass: Bool, opacity: Double = 1) -> [String: Any] {
     ["name": name, "glass": glass, "opacity": opacity,

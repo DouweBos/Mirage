@@ -24,6 +24,7 @@ struct HostViewModelTests {
         let host = HostViewModel(displayProvider: MockDisplayProvider(), server: server, permissions: MockPermissions())
         await host.start()
         #expect(host.statusSymbol == "display.trianglebadge.exclamationmark")
+        #expect(host.menuBarGlyph == nil)
         #expect(host.statusText.contains("No network"))
     }
 

@@ -3,6 +3,7 @@
 //
 // Mirage Host's state: whether the Mac is findable, a pending pairing, the connected device and permissions.
 
+import DeveloperToolsSupport
 import Foundation
 import MirageKit
 import Observation
@@ -31,6 +32,12 @@ final class HostViewModel {
     var statusSymbol: String {
         if case .failed = advertising { return "display.trianglebadge.exclamationmark" }
         return client == nil ? "display" : "display.and.arrow.down"
+    }
+
+    /// The menu bar shows the app icon's glyph; a failure shows the warning symbol instead.
+    var menuBarGlyph: ImageResource? {
+        if case .failed = advertising { return nil }
+        return client == nil ? .menuBarWaiting : .menuBarConnected
     }
 
     var statusText: String {
