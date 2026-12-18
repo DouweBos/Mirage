@@ -82,8 +82,9 @@ struct ClientPointerTests {
         client.drivenPointer = nil
         #expect(client.crossEdge(from: 2, edge: .top, at: 0.6))
         #expect(client.activeDisplayID == 1)
-        // Nothing above the top pane.
+        // Nothing above the top pane, and the Mac's arrangement doesn't apply to the panes' sides.
         #expect(!client.crossEdge(from: 1, edge: .top, at: 0.5))
+        #expect(!client.crossEdge(from: 1, edge: .right, at: 0.5))
         #expect(pointerMoves(connection).suffix(2) == [2, 1])
     }
 

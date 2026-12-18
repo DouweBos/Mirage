@@ -114,6 +114,7 @@ final class StreamView: UIView, UIKeyInput {
     override func didMoveToWindow() {
         super.didMoveToWindow()
         if window != nil, isInteractive, takesFocus { becomeFirstResponder() }
+        if window == nil { RawMouse.shared.release(from: self) }
     }
 
     // MARK: Coordinates
@@ -171,7 +172,7 @@ final class StreamView: UIView, UIKeyInput {
         let became = super.becomeFirstResponder()
         if became {
             handedOff = nil
-            RawMouse.shared.target = self
+            RawMouse.shared.capture(self)
         }
         return became
     }

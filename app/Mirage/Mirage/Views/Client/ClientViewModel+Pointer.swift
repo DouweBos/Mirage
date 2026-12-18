@@ -24,14 +24,14 @@ extension ClientViewModel {
     @discardableResult
     func crossEdge(from displayID: UInt32, edge: DisplayArrangement.Edge, at position: Double) -> Bool {
         guard let display = displays.first(where: { $0.id == displayID }),
-              let landing = paneCrossing(from: displayID, edge: edge, at: position)
-                ?? DisplayArrangement.crossing(from: display, edge: edge, at: position, in: displays) else { return false }
+              let landing = splitDisplay != nil ? paneCrossing(from: displayID, edge: edge, at: position)
+                : DisplayArrangement.crossing(from: display, edge: edge, at: position, in: displays) else { return false }
         sendInput(.pointerMove(display: landing.display, x: landing.x, y: landing.y))
         followMacPointer(landing)
         return true
     }
 
-    /// In a split the panes' own layout comes first: the edge facing the other pane leads into it, wherever the Mac has it.
+    /// In a split only the panes' own layout counts: the edge facing the other pane leads into it, wherever the Mac has it.
     private func paneCrossing(from displayID: UInt32, edge: DisplayArrangement.Edge, at position: Double) -> PointerPosition? {
         guard let split = splitDisplay?.id, let primary = selectedDisplayID else { return nil }
         let stacked = splitAxis == .stacked

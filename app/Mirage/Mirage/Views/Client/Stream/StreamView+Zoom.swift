@@ -76,7 +76,11 @@ extension StreamView {
             : edgePush.y > threshold ? .bottom : edgePush.y < -threshold ? .top : nil
         guard let edge else { return }
         edgePush = .zero
-        guard crossEdge(edge, edge == .left || edge == .right ? pointer.y : pointer.x) else { return }
+        guard crossEdge(edge, edge == .left || edge == .right ? pointer.y : pointer.x) else {
+            // Nothing beyond this edge: the mouse goes back to the iPad, to reach its controls.
+            if RawMouse.shared.drivesPointer, RawMouse.shared.target === self { RawMouse.shared.release() }
+            return
+        }
         handedOff = (displayID, CACurrentMediaTime())
     }
 

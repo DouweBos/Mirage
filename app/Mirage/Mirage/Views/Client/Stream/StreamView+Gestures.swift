@@ -55,7 +55,7 @@ extension StreamView: UIGestureRecognizerDelegate, UIPointerInteractionDelegate 
     // MARK: Trackpad and mouse
 
     @objc private func hovered(_ recognizer: UIHoverGestureRecognizer) {
-        guard recognizer.state == .began || recognizer.state == .changed, !RawMouse.shared.isDelivering else { return }
+        guard recognizer.state == .began || recognizer.state == .changed, !RawMouse.shared.drivesPointer else { return }
         movePointer(to: normalized(recognizer.location(in: self)))
     }
 
@@ -70,9 +70,14 @@ extension StreamView: UIGestureRecognizerDelegate, UIPointerInteractionDelegate 
         movePointer(to: CGPoint(x: min(max(raw.x, 0), 1), y: min(max(raw.y, 0), 1)))
     }
 
+    /// The stream a mouse or trackpad acts on: the captured one, wherever the locked iPad pointer happens to be.
+    private var mouseOwner: StreamView {
+        RawMouse.shared.drivesPointer ? RawMouse.shared.target ?? self : self
+    }
+
     /// Where a mouse or trackpad acts: the pointer itself once raw movement drives it, else under the iPad's pointer.
     private func indirectPoint(_ touch: UITouch) -> CGPoint {
-        RawMouse.shared.isDelivering ? pointer : normalized(touch.location(in: self))
+        RawMouse.shared.drivesPointer ? mouseOwner.pointer : normalized(touch.location(in: self))
     }
 
     /// Clicks and drags from a trackpad or mouse arrive as indirect-pointer touches, with the button that's down.
@@ -85,10 +90,13 @@ extension StreamView: UIGestureRecognizerDelegate, UIPointerInteractionDelegate 
             return super.touchesBegan(touches, with: event)
         }
         stopMomentum()
+        // A click on a stream takes the mouse back after it was given to the iPad.
+        if RawMouse.shared.target == nil { RawMouse.shared.capture(self) }
+        let owner = mouseOwner
         let point = indirectPoint(touch)
         let button: InputEvent.MouseButton = event?.buttonMask.contains(.secondary) == true ? .right : .left
-        pointer = point
-        send(.button(button, isDown: true, display: displayID, x: point.x, y: point.y))
+        owner.pointer = point
+        send(.button(button, isDown: true, display: owner.displayID, x: point.x, y: point.y))
         pressedButton = button
     }
 
@@ -97,7 +105,7 @@ extension StreamView: UIGestureRecognizerDelegate, UIPointerInteractionDelegate 
             return super.touchesMoved(touches, with: event)
         }
         // Raw movement already moves the pointer while dragging.
-        guard !RawMouse.shared.isDelivering else { return }
+        guard !RawMouse.shared.drivesPointer else { return }
         movePointer(to: normalized(touch.location(in: self)))
     }
 
@@ -106,12 +114,13 @@ extension StreamView: UIGestureRecognizerDelegate, UIPointerInteractionDelegate 
             return super.touchesEnded(touches, with: event)
         }
         let point = indirectPoint(touch)
-        send(.button(pressedButton, isDown: false, display: displayID, x: point.x, y: point.y))
+        send(.button(pressedButton, isDown: false, display: mouseOwner.displayID, x: point.x, y: point.y))
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard touches.contains(where: { $0.type == .indirectPointer }) else { return super.touchesCancelled(touches, with: event) }
-        send(.button(pressedButton, isDown: false, display: displayID, x: pointer.x, y: pointer.y))
+        let owner = mouseOwner
+        send(.button(pressedButton, isDown: false, display: owner.displayID, x: owner.pointer.x, y: owner.pointer.y))
     }
 
     // MARK: Fingers
