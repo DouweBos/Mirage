@@ -1,0 +1,43 @@
+# macOS
+.DS_Store
+**/.DS_Store
+
+# Xcode
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+*.xccheckout
+DerivedData/
+build/
+
+# Local overrides of Config/Mirage.xcconfig (team, bundle id prefix)
+*.local.xcconfig
+
+# Swift Package Manager
+.build/
+.swiftpm/
+
+# Fastlane
+fastlane/report.xml
+fastlane/Preview.html
+fastlane/screenshots/**/*.png
+fastlane/test_output
+.fastlane-api-key.p8
+
+# Archives
+*.xcarchive
+
+# Test coverage output
+*.profraw
+
+# Release output
+dist/
+release-assets.txt
+release-dist/
+release-ios/
+vendor/bundle/
+.bundle/
+
+# Claude Code
+.claude/settings.local.json
+.claude/worktrees/
