@@ -61,15 +61,50 @@ struct GlassGroup<Content: View>: View {
     }
 }
 
-/// The app's backdrop: the background with a soft accent glow, so glass has something to refract.
+/// The app's backdrop: a soft gradient of the glow tokens that drifts slowly, so glass has something to refract.
 struct GlowBackdrop: View {
+    /// Off behind a stream, where nothing should move but the Mac.
+    var isAnimated = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
-        ZStack {
-            Theme.background
-            RadialGradient(colors: [Theme.accent.opacity(0.32), .clear], center: .topLeading, startRadius: 20, endRadius: 620)
-            RadialGradient(colors: [Theme.info.opacity(0.18), .clear], center: .bottomTrailing, startRadius: 20, endRadius: 700)
+        Group {
+            if isAnimated, !reduceMotion {
+                TimelineView(.animation(minimumInterval: 1 / 20)) { context in
+                    GlowGradient(phase: context.date.timeIntervalSinceReferenceDate / 9)
+                }
+            } else {
+                GlowGradient(phase: 0)
+            }
         }
         .ignoresSafeArea()
+        .accessibilityHidden(true)
+    }
+}
+
+private struct GlowGradient: View {
+    let phase: Double
+
+    var body: some View {
+        if #available(iOS 18, macOS 15, *) {
+            let drift = Float(sin(phase)) * 0.12
+            let sway = Float(cos(phase * 0.8)) * 0.1
+            MeshGradient(width: 3, height: 3, points: [
+                [0, 0], [0.5, 0], [1, 0],
+                [0, 0.5], [0.5 + drift, 0.45 + sway], [1, 0.5],
+                [0, 1], [0.5, 1], [1, 1]
+            ], colors: [
+                Theme.glowPrimary, Theme.glowPrimary.mix(with: Theme.background, by: 0.5), Theme.glowTertiary,
+                Theme.background, Theme.background, Theme.glowSecondary.mix(with: Theme.background, by: 0.35),
+                Theme.glowTertiary.mix(with: Theme.background, by: 0.4), Theme.background, Theme.glowSecondary
+            ])
+        } else {
+            ZStack {
+                Theme.background
+                RadialGradient(colors: [Theme.glowPrimary, .clear], center: .topLeading, startRadius: 20, endRadius: 640)
+                RadialGradient(colors: [Theme.glowSecondary, .clear], center: .bottomTrailing, startRadius: 20, endRadius: 700)
+            }
+        }
     }
 }
 

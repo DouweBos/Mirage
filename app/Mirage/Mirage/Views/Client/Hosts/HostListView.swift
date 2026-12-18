@@ -10,38 +10,22 @@ struct HostListView: View {
     @State private var showsSettings = false
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
-                if client.hosts.isEmpty {
-                    SearchingCard()
-                } else {
-                    Text("Your Macs")
-                        .font(.sectionLabel)
-                        .foregroundStyle(Theme.textSecondary)
-                        .textCase(.uppercase)
-                        .padding(.leading, Theme.Spacing.xs)
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 220, maximum: 320), spacing: Theme.Spacing.lg, alignment: .top)],
-                              spacing: Theme.Spacing.lg) {
-                        ForEach(client.hosts) { host in
-                            HostCard(host: host, wake: { client.wake(host) }, connect: { Task { await client.connect(to: host) } })
-                                .contextMenu {
-                                    if host.isPaired {
-                                        Button("Forget This Mac", systemImage: "trash", role: .destructive) { client.forget(host) }
-                                    }
-                                }
-                        }
-                    }
-                }
+        GeometryReader { geometry in
+            ScrollView {
+                content
+                    .padding(Theme.Spacing.xl)
+                    .frame(maxWidth: .infinity, minHeight: geometry.size.height)
             }
-            .frame(maxWidth: 1000, alignment: .leading)
-            .padding(Theme.Spacing.xl)
-            .frame(maxWidth: .infinity)
         }
         .background(GlowBackdrop())
         .overlay(alignment: .bottom) { toasts }
         .animation(.spring(duration: 0.4), value: client.notice)
         .animation(.spring(duration: 0.4), value: client.errorMessage)
+        .animation(.spring(duration: 0.5), value: client.hosts)
         .navigationTitle("Mirage")
+        #if os(iOS)
+        .toolbarTitleDisplayMode(.inline)
+        #endif
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button { showsSettings = true } label: { Image(systemName: "gear") }
@@ -56,6 +40,46 @@ struct HostListView: View {
                     }
             }
         }
+    }
+
+    @ViewBuilder private var content: some View {
+        if let featured = client.featuredHost {
+            VStack(spacing: Theme.Spacing.xl) {
+                FeaturedHostCard(host: featured, snapshot: client.snapshot(of: featured)) { connect(featured) }
+                    .frame(maxWidth: 620)
+                    .contextMenu { forgetButton(featured) }
+                if !client.otherHosts.isEmpty {
+                    VStack(alignment: .leading, spacing: Theme.Spacing.md) {
+                        Text("Other Macs")
+                            .font(.sectionLabel)
+                            .foregroundStyle(Theme.textSecondary)
+                            .textCase(.uppercase)
+                            .padding(.leading, Theme.Spacing.xs)
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Theme.Spacing.lg, alignment: .top),
+                                                  count: 2),
+                                  spacing: Theme.Spacing.lg) {
+                            ForEach(client.otherHosts) { host in
+                                HostTile(host: host, snapshot: client.snapshot(of: host)) { connect(host) }
+                                    .contextMenu { forgetButton(host) }
+                            }
+                        }
+                    }
+                    .frame(maxWidth: 620)
+                }
+            }
+        } else {
+            SearchingCard()
+        }
+    }
+
+    @ViewBuilder private func forgetButton(_ host: HostEndpoint) -> some View {
+        if host.isPaired {
+            Button("Forget This Mac", systemImage: "trash", role: .destructive) { client.forget(host) }
+        }
+    }
+
+    private func connect(_ host: HostEndpoint) {
+        Task { await client.connect(to: host) }
     }
 
     private var isPairing: Bool {
@@ -79,72 +103,50 @@ struct HostListView: View {
     }
 }
 
-private struct HostCard: View {
-    let host: HostEndpoint
-    let wake: () -> Void
-    let connect: () -> Void
-
-    var body: some View {
-        Button(action: connect) {
-            VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
-                HStack(alignment: .top) {
-                    HostBadge(host: host)
-                    Spacer()
-                    if host.isOnline {
-                        Image(systemName: "arrow.up.right")
-                            .font(.subheadline.weight(.bold))
-                            .foregroundStyle(Theme.textSecondary)
-                            .frame(width: 32, height: 32)
-                            .glass(in: Circle())
-                    }
-                }
-                VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-                    Text(host.name).font(.cardTitle).foregroundStyle(Theme.textPrimary).lineLimit(1)
-                    HStack(spacing: 6) {
-                        Circle().fill(host.statusColor).frame(width: 7, height: 7)
-                        Text(host.statusDescription).font(.footnote).foregroundStyle(Theme.textSecondary)
-                    }
-                }
-                if !host.isOnline, !host.macAddresses.isEmpty {
-                    Button(action: wake) { Label("Wake", systemImage: "power").frame(maxWidth: .infinity) }
-                        .glassButtonStyle()
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .glassCard(padding: Theme.Spacing.lg)
-            .opacity(host.isOnline ? 1 : 0.8)
-            .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.glass, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        #if os(iOS)
-        .hoverEffect(.lift)
-        #endif
-        .accessibilityLabel("\(host.name), \(host.statusDescription)")
-    }
-}
-
 /// While no Mac has answered yet.
 private struct SearchingCard: View {
     var body: some View {
         VStack(spacing: Theme.Spacing.md) {
-            Image(systemName: "dot.radiowaves.left.and.right")
-                .font(.system(size: 34, weight: .medium))
-                .foregroundStyle(Theme.accent)
-                .symbolEffect(.variableColor.iterative.reversing)
-                .frame(width: 84, height: 84)
-                .glass(in: Circle())
+            RadarPulse()
                 .padding(.bottom, Theme.Spacing.sm)
-            Text("Looking for your Mac…").font(.cardTitle).foregroundStyle(Theme.textPrimary)
-            Text("Open Mirage Host on a Mac on this network.")
+            Text("Looking for your Mac…").font(.heroTitle).foregroundStyle(Theme.textPrimary)
+            Text("Open Mirage Host on a Mac on this network. It shows up here by itself.")
                 .font(.subheadline)
                 .foregroundStyle(Theme.textSecondary)
                 .multilineTextAlignment(.center)
         }
         .padding(Theme.Spacing.xl)
-        .frame(maxWidth: 420)
+        .frame(maxWidth: 440)
         .glassCard()
-        .frame(maxWidth: .infinity)
-        .padding(.top, 60)
+    }
+}
+
+/// Rings rippling out from the device while it listens for Macs. Driven by the clock rather than a repeating
+/// animation, which would also pick up the card's own layout changes and drift.
+private struct RadarPulse: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { context in
+            let time = context.date.timeIntervalSinceReferenceDate
+            ZStack {
+                ForEach(0 ..< 3, id: \.self) { ring in
+                    let progress = reduceMotion ? 0.3 + Double(ring) * 0.25 : (time / 2.7 + Double(ring) / 3).truncatingRemainder(dividingBy: 1)
+                    Circle()
+                        .strokeBorder(Theme.accent.opacity(0.45), lineWidth: 1.5)
+                        .frame(width: 84, height: 84)
+                        .scaleEffect(1 + progress * 1.1)
+                        .opacity(1 - progress)
+                }
+                Image(systemName: "dot.radiowaves.left.and.right")
+                    .font(.system(size: 30, weight: .medium))
+                    .foregroundStyle(Theme.accent)
+                    .frame(width: 84, height: 84)
+                    .glass(in: Circle())
+            }
+        }
+        .frame(width: 180, height: 180)
+        .accessibilityHidden(true)
     }
 }
 

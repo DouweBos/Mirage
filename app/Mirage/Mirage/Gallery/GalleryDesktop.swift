@@ -28,8 +28,8 @@ enum GalleryDesktop {
     }
 
     private static func wallpaper(_ cg: CGContext, width: CGFloat, height: CGFloat, seed: CGFloat) {
-        let colors = [UIColor(hue: 0.62 + seed * 0.03, saturation: 0.55, brightness: 0.55, alpha: 1).cgColor,
-                      UIColor(hue: 0.78 + seed * 0.03, saturation: 0.45, brightness: 0.85, alpha: 1).cgColor] as CFArray
+        let colors = [UIColor(hue: 0.62 - seed * 0.07, saturation: 0.55, brightness: 0.55, alpha: 1).cgColor,
+                      UIColor(hue: 0.8 - seed * 0.06, saturation: 0.45, brightness: 0.85, alpha: 1).cgColor] as CFArray
         guard let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0, 1]) else { return }
         cg.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: width, y: height), options: [])
     }

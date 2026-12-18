@@ -58,6 +58,7 @@ final class GalleryStage {
     let connection = MockHostConnection()
     let clipboard = MockClipboard()
     let router = VideoRouter()
+    let snapshots = MockSnapshotStore()
     let defaults: UserDefaults
     private(set) var client: ClientViewModel!
 
@@ -66,7 +67,8 @@ final class GalleryStage {
         UserDefaults().removePersistentDomain(forName: suite)
         defaults = UserDefaults(suiteName: suite)!
         story.configure(self)
-        client = ClientViewModel(browser: browser, connection: connection, clipboard: clipboard, router: router, defaults: defaults)
+        client = ClientViewModel(browser: browser, connection: connection, clipboard: clipboard, router: router, snapshots: snapshots,
+                                 defaults: defaults)
         await story.setup(self)
     }
 
@@ -84,6 +86,14 @@ final class GalleryStage {
     }
 
     // Shortcuts for stories.
+
+    /// Gives these Macs a last-seen screen, each with its own wallpaper.
+    func giveSnapshots(_ ids: [String]) {
+        for (index, id) in ids.enumerated() {
+            let display = DisplayInfo(id: UInt32(index + 1), name: "Finder", pixelWidth: 1600, pixelHeight: 1000)
+            snapshots.images[id] = GalleryDesktop.image(for: display)
+        }
+    }
 
     func pairAll() {
         connection.pairedHosts = browser.hosts.map { var host = $0; host.isPaired = true; return host }

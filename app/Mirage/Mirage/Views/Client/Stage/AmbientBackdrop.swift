@@ -7,13 +7,15 @@ import SwiftUI
 
 struct AmbientBackdrop: View {
     let channel: UInt8?
+    /// Keeps each picture as the Mac's snapshot for the host list; only the display being worked on should.
+    var recordsSnapshot = false
     @Environment(ClientViewModel.self) private var client
     @State private var sampler = AmbientSampler()
     @State private var picture: CGImage?
 
     var body: some View {
         ZStack {
-            GlowBackdrop()
+            GlowBackdrop(isAnimated: false)
             if let picture {
                 Image(decorative: picture, scale: 1)
                     .resizable()
@@ -31,8 +33,10 @@ struct AmbientBackdrop: View {
         .ignoresSafeArea()
         .allowsHitTesting(false)
         .task(id: channel) {
-            sampler.onImage = { image in
-                withAnimation(.easeInOut(duration: 1.2)) { picture = image }
+            let records = recordsSnapshot
+            sampler.onFrame = { frame in
+                withAnimation(.easeInOut(duration: 1.2)) { picture = frame.glow }
+                if records { client.recordSnapshot(frame.snapshot) }
             }
             if let channel { client.attachAmbient(sampler, to: channel) } else { client.detachAmbient(sampler) }
         }

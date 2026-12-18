@@ -3,6 +3,7 @@
 //
 // What the view models depend on, so previews and tests run on mocks without a network or displays.
 
+import CoreGraphics
 import Foundation
 import MirageKit
 
@@ -98,6 +99,13 @@ protocol HostConnectionProtocol: AnyObject {
     func disconnect()
     func forget(hostID: String)
     func wake(_ host: HostEndpoint)
+}
+
+/// The last picture of each Mac's screen, so the host list can show Macs as they were left.
+protocol SnapshotStoreProtocol: AnyObject {
+    func loadAll() -> [String: CGImage]
+    func save(_ image: CGImage, for hostID: String)
+    func remove(hostID: String)
 }
 
 /// The system pasteboard, watched for copies and written with what the other side copied.

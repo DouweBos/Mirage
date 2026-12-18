@@ -4,6 +4,7 @@
 // The client's state: the Macs on the network, pairing, the session and its reconnects. Streams and options
 // live in ClientViewModel+Streams.swift.
 
+import CoreGraphics
 import Foundation
 import MirageKit
 import Observation
@@ -33,10 +34,13 @@ final class ClientViewModel {
     var usesTouchMode: Bool
     var matchesDeviceResolution: Bool
     var externalScreenSize: CGSize?
+    /// The last picture of each Mac's screen, by host id.
+    var snapshots: [String: CGImage] = [:]
 
     @ObservationIgnored let connection: any HostConnectionProtocol
     @ObservationIgnored let router: VideoRouter
     @ObservationIgnored let defaults: UserDefaults
+    @ObservationIgnored let snapshotStore: any SnapshotStoreProtocol
     @ObservationIgnored var nextChannel: UInt8 = 0
     @ObservationIgnored var requestedVirtualDisplay = false
     @ObservationIgnored private let browser: any HostBrowserProtocol
@@ -48,12 +52,15 @@ final class ClientViewModel {
     @ObservationIgnored private var didAutoConnect = false
 
     init(browser: any HostBrowserProtocol, connection: any HostConnectionProtocol, clipboard: any ClipboardProtocol,
-         router: VideoRouter = VideoRouter(), defaults: UserDefaults = .standard, launchAction: MirageAction? = nil) {
+         router: VideoRouter = VideoRouter(), snapshots: any SnapshotStoreProtocol = MockSnapshotStore(),
+         defaults: UserDefaults = .standard, launchAction: MirageAction? = nil) {
         self.browser = browser
         self.connection = connection
         self.clipboard = clipboard
         self.router = router
         self.defaults = defaults
+        snapshotStore = snapshots
+        self.snapshots = snapshots.loadAll()
         pendingAction = launchAction
         streamsAudio = defaults.bool(forKey: MiragePreferences.Key.streamsAudio)
         usesTouchMode = defaults.bool(forKey: MiragePreferences.Key.usesTouchMode)
@@ -136,6 +143,7 @@ final class ClientViewModel {
 
     func forget(_ host: HostEndpoint) {
         connection.forget(hostID: host.id)
+        forgetSnapshot(of: host)
         if defaults.string(forKey: MiragePreferences.Key.lastHostID) == host.id {
             defaults.removeObject(forKey: MiragePreferences.Key.lastHostID)
         }
@@ -302,7 +310,7 @@ extension ClientViewModel {
     static func live() -> ClientViewModel {
         let router = VideoRouter()
         return ClientViewModel(browser: BonjourHostBrowser(), connection: LiveHostConnection(router: router, audio: AudioPlayer()),
-                               clipboard: SystemClipboard(), router: router, launchAction: LaunchOptions.action)
+                               clipboard: SystemClipboard(), router: router, snapshots: FileSnapshotStore(), launchAction: LaunchOptions.action)
     }
 
     static func mock(defaults: UserDefaults = .standard) -> ClientViewModel {

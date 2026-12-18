@@ -14,6 +14,7 @@ enum SessionStories {
         [
             GalleryStory("session/connecting", configure: { stage in
                 stage.pairAll()
+                stage.giveSnapshots([MockData.hosts[0].id])
                 stage.connection.hangs = true
             }, setup: { stage in
                 await stage.client.start()

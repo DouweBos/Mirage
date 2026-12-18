@@ -3,6 +3,7 @@
 //
 // Fixture Macs, displays and devices for previews, tests and `-MirageMockHost YES`.
 
+import CoreGraphics
 import Foundation
 import MirageKit
 
@@ -131,4 +132,12 @@ final class MockClipboard: ClipboardProtocol {
 
     func changes() -> AsyncStream<ClipboardItem> { AsyncStream { $0.finish() } }
     func write(_ item: ClipboardItem) { written.append(item) }
+}
+
+final class MockSnapshotStore: SnapshotStoreProtocol {
+    var images: [String: CGImage] = [:]
+
+    func loadAll() -> [String: CGImage] { images }
+    func save(_ image: CGImage, for hostID: String) { images[hostID] = image }
+    func remove(hostID: String) { images[hostID] = nil }
 }

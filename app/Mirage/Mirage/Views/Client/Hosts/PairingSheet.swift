@@ -10,6 +10,8 @@ struct PairingSheet: View {
     @Environment(ClientViewModel.self) private var client
     @State private var code = ""
     @FocusState private var isFocused: Bool
+    /// Bumped by each rejected code: shakes the cells and buzzes.
+    @State private var rejections = 0
 
     var body: some View {
         NavigationStack {
@@ -23,6 +25,7 @@ struct PairingSheet: View {
                         .foregroundStyle(Theme.textSecondary)
                 }
                 CodeCells(code: code, isFocused: isFocused, hasError: client.errorMessage != nil)
+                    .modifier(Shake(amount: CGFloat(rejections)))
                     .background { codeField }
                     .onTapGesture { isFocused = true }
                 if let message = client.errorMessage {
@@ -43,6 +46,12 @@ struct PairingSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: client.cancelPairing) }
             }
             .onAppear { isFocused = true }
+            .onChange(of: client.errorMessage) { _, message in
+                guard message != nil else { return }
+                code = ""
+                withAnimation(.linear(duration: 0.45)) { rejections += 1 }
+            }
+            .sensoryFeedback(.error, trigger: rejections)
         }
     }
 
@@ -97,6 +106,19 @@ private struct CodeCells: View {
                     .opacity(hasError || isCurrent ? 1 : 0)
             }
             .animation(.easeOut(duration: 0.15), value: code)
+    }
+}
+
+/// Side to side a few times, like a password field refusing a password.
+private struct Shake: GeometryEffect {
+    var amount: CGFloat
+    var animatableData: CGFloat {
+        get { amount }
+        set { amount = newValue }
+    }
+
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        ProjectionTransform(CGAffineTransform(translationX: 10 * sin(amount * .pi * 6), y: 0))
     }
 }
 

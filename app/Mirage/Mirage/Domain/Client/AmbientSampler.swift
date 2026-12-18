@@ -1,16 +1,22 @@
 // Domain/Client/AmbientSampler.swift
 // Mirage
 //
-// Turns a stream's keyframes into a tiny, blurred picture of the Mac's screen, for the glow behind the stream.
+// Turns a stream's keyframes into pictures of the Mac's screen: a tiny blurred one for the glow behind the stream,
+// and a snapshot for the host list.
 
 import CoreImage
 import CoreMedia
 import MirageKit
 import VideoToolbox
 
+nonisolated struct AmbientFrame: @unchecked Sendable {
+    let glow: CGImage
+    let snapshot: CGImage
+}
+
 nonisolated final class AmbientSampler: @unchecked Sendable {
     /// Called on the main queue with each new picture.
-    var onImage: (@MainActor (CGImage) -> Void)?
+    var onFrame: (@MainActor (AmbientFrame) -> Void)?
     private let queue = DispatchQueue(label: "mirage.ambient", qos: .utility)
     private let lock = NSLock()
     private var isBusy = false
@@ -19,7 +25,8 @@ nonisolated final class AmbientSampler: @unchecked Sendable {
     private var format: CMVideoFormatDescription?
     private let context = CIContext(options: [.cacheIntermediates: false])
 
-    private static let width = 64
+    private static let width = 640
+    private static let glowWidth = 64
     private static let interval: TimeInterval = 2
 
     deinit {
@@ -75,11 +82,17 @@ nonisolated final class AmbientSampler: @unchecked Sendable {
     }
 
     private func publish(_ image: CIImage) {
-        let scale = Double(Self.width) / max(image.extent.width, 1)
-        let small = image.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        func scaled(to width: Int) -> CIImage {
+            let scale = Double(width) / max(image.extent.width, 1)
+            return image.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        }
+        let small = scaled(to: Self.glowWidth)
         let blurred = small.clampedToExtent().applyingGaussianBlur(sigma: 3).cropped(to: small.extent)
-        guard let picture = context.createCGImage(blurred, from: small.extent) else { return }
-        let callback = onImage
-        DispatchQueue.main.async { callback?(picture) }
+        let large = scaled(to: Self.width)
+        guard let glow = context.createCGImage(blurred, from: small.extent),
+              let snapshot = context.createCGImage(large, from: large.extent) else { return }
+        let frame = AmbientFrame(glow: glow, snapshot: snapshot)
+        let callback = onFrame
+        DispatchQueue.main.async { callback?(frame) }
     }
 }

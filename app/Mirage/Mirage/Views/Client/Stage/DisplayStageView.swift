@@ -22,7 +22,7 @@ struct DisplayStageView: View {
 
     var body: some View {
         ZStack {
-            AmbientBackdrop(channel: ambientChannel)
+            AmbientBackdrop(channel: ambientChannel, recordsSnapshot: !client.showsAllDisplays)
             if client.showsAllDisplays {
                 DisplayOverview(host: host)
                     .transition(.opacity.combined(with: .scale(scale: 1.04)))

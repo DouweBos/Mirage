@@ -16,6 +16,7 @@ enum HostListStories {
 
     static func mixed(_ stage: GalleryStage) {
         stage.connection.pairedHosts = [{ var host = MockData.hosts[0]; host.isPaired = true; return host }(), asleep]
+        stage.giveSnapshots([MockData.hosts[0].id, asleep.id])
     }
 
     static var all: [GalleryStory] {
@@ -24,6 +25,9 @@ enum HostListStories {
                 ClientRootView()
             },
             GalleryStory("hosts/list", configure: mixed, setup: { await $0.client.start() }) {
+                ClientRootView()
+            },
+            GalleryStory("hosts/first-run", configure: { $0.browser.hosts = [MockData.hosts[1]] }, setup: { await $0.client.start() }) {
                 ClientRootView()
             },
             GalleryStory("hosts/connect-failed", configure: { stage in

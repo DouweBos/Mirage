@@ -17,6 +17,12 @@ enum Theme {
     static let warning = Color(.warning)
     static let danger = Color(.danger)
     static let info = Color(.info)
+    /// Text and symbols on an accent fill.
+    static let onAccent = Color(.onAccent)
+    /// The backdrop's gradient: saturated enough in light mode that glass has color to bend.
+    static let glowPrimary = Color(.glowPrimary)
+    static let glowSecondary = Color(.glowSecondary)
+    static let glowTertiary = Color(.glowTertiary)
 
     static let selectionFill = accent.opacity(0.16)
     static let subtleFill = textSecondary.opacity(0.12)
@@ -47,6 +53,8 @@ extension Font {
     static let cardTitle = Font.system(size: 17, weight: .semibold, design: .rounded)
     static let rowTitle = Font.system(size: 13, weight: .medium)
     static let sectionLabel = Font.system(size: 12, weight: .semibold)
-    static let monoCaption = Font.system(size: 12, weight: .regular, design: .monospaced)
-    static let pairingCode = Font.system(size: 34, weight: .semibold, design: .monospaced)
+    /// Tabular digits rather than a code font: numbers line up without looking like a terminal.
+    static let monoCaption = Font.system(size: 12, weight: .medium).monospacedDigit()
+    static let pairingCode = Font.system(size: 34, weight: .semibold, design: .rounded).monospacedDigit()
+    static let heroTitle = Font.system(size: 28, weight: .bold, design: .rounded)
 }

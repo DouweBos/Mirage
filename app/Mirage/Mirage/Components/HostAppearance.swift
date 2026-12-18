@@ -13,7 +13,7 @@ extension HostEndpoint {
     var statusDescription: String {
         switch (isOnline, isPaired) {
         case (true, true): "Ready"
-        case (true, false): "New · pair to connect"
+        case (true, false): "New"
         case (false, _): "Asleep or off"
         }
     }

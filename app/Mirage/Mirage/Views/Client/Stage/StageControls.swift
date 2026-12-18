@@ -35,7 +35,7 @@ struct StageControls: View {
                     }
                 }
                 optionsMenu
-                GlassIconButton(symbol: "xmark", label: "Disconnect", tint: Theme.danger.opacity(0.55), action: client.disconnect)
+                GlassIconButton(symbol: "xmark", label: "Disconnect", action: client.disconnect)
             }
         }
     }
@@ -69,25 +69,33 @@ struct StageControls: View {
         return "\(display.resolutionDescription) · \(display.refreshRate) Hz"
     }
 
+    /// The display being shown carries its name on an accent pill; the others are icons, to keep the island short.
     private var displaySwitcher: some View {
         HStack(spacing: 2) {
             ForEach(client.displays) { display in
                 let isSelected = !client.showsAllDisplays && display.id == client.selectedDisplayID
-                Button { withAnimation(.spring(duration: 0.35)) { client.selectDisplay(display.id) } } label: {
-                    Label(display.name, systemImage: display.symbolName)
-                        .font(.subheadline.weight(.medium))
-                        .lineLimit(1)
-                        .foregroundStyle(isSelected ? Theme.accent : Theme.textPrimary)
-                        .padding(.horizontal, Theme.Spacing.md)
-                        .frame(height: 36)
-                        .background {
-                            if isSelected {
-                                Capsule().fill(Theme.selectionFill).matchedGeometryEffect(id: "selection", in: selection)
-                            }
+                Button { withAnimation(.spring(duration: 0.4, bounce: 0.2)) { client.selectDisplay(display.id) } } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: display.symbolName).font(.system(size: 15, weight: .semibold))
+                        if isSelected {
+                            Text(display.name).font(.subheadline.weight(.semibold)).lineLimit(1).fixedSize()
+                                .transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .leading)))
                         }
-                        .contentShape(Capsule())
+                    }
+                    .foregroundStyle(isSelected ? Theme.onAccent : Theme.textPrimary)
+                    .padding(.horizontal, isSelected ? Theme.Spacing.md : 11)
+                    .frame(minWidth: 36)
+                    .frame(height: 36)
+                    .background {
+                        if isSelected {
+                            Capsule().fill(Theme.accent).matchedGeometryEffect(id: "selection", in: selection)
+                        }
+                    }
+                    .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(display.name)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
         .padding(4)
