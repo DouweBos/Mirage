@@ -13,6 +13,7 @@ struct HostScenes: Scene {
         MenuBarExtra {
             HostMenuView()
                 .environment(delegate.host)
+                .environment(delegate.updater)
                 .preferredColorScheme(colorScheme)
         } label: {
             Image(systemName: delegate.host.statusSymbol)
@@ -21,7 +22,11 @@ struct HostScenes: Scene {
 
         Settings {
             SettingsView()
+                .environment(delegate.updater)
                 .preferredColorScheme(colorScheme)
+        }
+        .commands {
+            UpdateCommands(updater: delegate.updater)
         }
     }
 }

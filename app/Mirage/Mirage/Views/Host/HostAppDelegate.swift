@@ -8,6 +8,7 @@ import SwiftUI
 /// Starts hosting at launch, before anyone opens the menu, so the iPad can find the Mac right after login.
 final class HostAppDelegate: NSObject, NSApplicationDelegate {
     let host = LaunchOptions.usesMockHost ? HostViewModel.mock() : HostViewModel.live()
+    let updater = AppUpdater()
     private var statusWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -18,7 +19,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate {
 
     /// The menu bar window can't be opened from a script, so `-MirageHostWindow YES` shows the same view here.
     func showStatusWindow() {
-        let view = HostMenuView().environment(host).preferredColorScheme(LaunchOptions.appearance?.colorScheme)
+        let view = HostMenuView().environment(host).environment(updater).preferredColorScheme(LaunchOptions.appearance?.colorScheme)
         let window = NSWindow(contentViewController: NSHostingController(rootView: view))
         window.title = "Mirage Host"
         window.styleMask = [.titled, .closable]

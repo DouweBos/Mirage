@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		B7E206032F90000000C0FFEE /* Sparkle in Frameworks */ = {isa = PBXBuildFile; platformFilters = (macos, ); productRef = B7E206022F90000000C0FFEE /* Sparkle */; };
 		B7E206062F90000000C0FFEE /* MirageKit in Frameworks */ = {isa = PBXBuildFile; productRef = B7E206052F90000000C0FFEE /* MirageKit */; };
 /* End PBXBuildFile section */
 
@@ -70,6 +71,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B7E206032F90000000C0FFEE /* Sparkle in Frameworks */,
 				B7E206062F90000000C0FFEE /* MirageKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -140,6 +142,7 @@
 			);
 			name = Mirage;
 			packageProductDependencies = (
+				B7E206022F90000000C0FFEE /* Sparkle */,
 				B7E206052F90000000C0FFEE /* MirageKit */,
 			);
 			productName = Mirage;
@@ -225,6 +228,7 @@
 			mainGroup = B7E205842F6D84D200DE8FDD;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
+				B7E206012F90000000C0FFEE /* XCRemoteSwiftPackageReference "Sparkle" */,
 				B7E206042F90000000C0FFEE /* XCLocalSwiftPackageReference "../../Packages/MirageKit" */,
 			);
 			preferredProjectObjectVersion = 77;
@@ -636,7 +640,23 @@
 		};
 /* End XCLocalSwiftPackageReference section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		B7E206012F90000000C0FFEE /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.10.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
+		B7E206022F90000000C0FFEE /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B7E206012F90000000C0FFEE /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
+		};
 		B7E206052F90000000C0FFEE /* MirageKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = MirageKit;

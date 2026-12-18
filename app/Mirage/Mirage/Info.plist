@@ -2,6 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>SUFeedURL</key>
+	<string>https://houwert.dev/mirage/updates/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>ouae4aQB/ktlSYiHEDMXqQFOzEpQuf4RQ3RHrCoZQMw=</string>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Mirage finds and connects to your Mac on your home network.</string>
 	<key>NSBonjourServices</key>

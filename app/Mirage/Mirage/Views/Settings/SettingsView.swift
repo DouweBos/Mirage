@@ -30,10 +30,14 @@ struct SettingsSections: View {
         }
         #if os(macOS)
         LoginItemSection()
+        UpdatesSection()
         #endif
     }
 }
 
 #Preview {
     SettingsView()
+    #if os(macOS)
+        .environment(AppUpdater())
+    #endif
 }

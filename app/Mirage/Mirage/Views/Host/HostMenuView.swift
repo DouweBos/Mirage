@@ -8,6 +8,9 @@ import SwiftUI
 
 struct HostMenuView: View {
     @Environment(HostViewModel.self) private var host
+    #if os(macOS)
+    @Environment(AppUpdater.self) private var updater
+    #endif
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.md) {
@@ -76,10 +79,10 @@ struct HostMenuView: View {
         HStack {
             #if os(macOS)
             SettingsLink { Text("Settings…") }
-            #endif
+            Button("Check for Updates…", action: updater.checkForUpdates)
+                .disabled(!updater.canCheckForUpdates)
             Spacer()
-            #if os(macOS)
-            Button("Quit Mirage Host") { NSApplication.shared.terminate(nil) }
+            Button("Quit") { NSApplication.shared.terminate(nil) }
             #endif
         }
         .controlSize(.small)
@@ -89,4 +92,7 @@ struct HostMenuView: View {
 #Preview {
     HostMenuView()
         .environment(HostViewModel.mock())
+    #if os(macOS)
+        .environment(AppUpdater())
+    #endif
 }
