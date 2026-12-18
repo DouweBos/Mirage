@@ -19,11 +19,23 @@ extension StreamView {
 
     /// Back to fit or fill, as chosen, centered on the pointer.
     func resetZoom() {
-        let scale = zoomsToFill ? fillScale : 1
+        zoom(to: zoomsToFill ? fillScale : 1)
+        isAtRestingZoom = true
+    }
+
+    /// The zoom this display was left at, or its resting zoom when there's none.
+    func restoreZoom(_ scale: CGFloat?) {
+        guard let scale else { return resetZoom() }
+        isAtRestingZoom = false
+        // Before the first layout there's nothing to clamp against; layoutSubviews centers it then.
+        guard bounds.size != .zero else { zoomScale = scale; return }
+        zoom(to: scale)
+    }
+
+    func zoom(to scale: CGFloat) {
         let fitted = fittedRect
         let size = CGSize(width: fitted.width * scale, height: fitted.height * scale)
         setZoom(scale, origin: CGPoint(x: bounds.midX - pointer.x * size.width, y: bounds.midY - pointer.y * size.height))
-        isAtRestingZoom = true
     }
 
     /// Never pans past the picture's edges; a side smaller than the view stays centered.
@@ -91,6 +103,7 @@ extension StreamView {
                 setZoom(fill, origin: zoomOrigin)
                 isAtRestingZoom = zoomsToFill
             }
+            onZoomChange(isAtRestingZoom ? nil : zoomScale)
         }
     }
 }

@@ -26,6 +26,8 @@ final class StreamView: UIView, UIKeyInput {
     var switchDisplay: (Int) -> Void = { _ in }
     /// ⌘V: the system's own paste, so reading the clipboard doesn't ask the user first.
     var onPaste: () -> Void = {}
+    /// A pinch ended: the zoom relative to fit, or `nil` at fit or fill.
+    var onZoomChange: (CGFloat?) -> Void = { _ in }
     /// Called when a touch lands, so a split knows which pane to send the keyboard to.
     var onActivate: () -> Void = {}
     /// Whether this view takes the keyboard when it appears; a split's other pane doesn't.
@@ -97,8 +99,9 @@ final class StreamView: UIView, UIKeyInput {
     override func layoutSubviews() {
         super.layoutSubviews()
         if laidOutGeometry.size != bounds.size || laidOutGeometry.aspect != contentAspect {
+            let wasEmpty = laidOutGeometry.size == .zero
             laidOutGeometry = (bounds.size, contentAspect)
-            if isAtRestingZoom { resetZoom() } else { setZoom(zoomScale, origin: zoomOrigin) }
+            if isAtRestingZoom { resetZoom() } else if wasEmpty { zoom(to: zoomScale) } else { setZoom(zoomScale, origin: zoomOrigin) }
         }
         CATransaction.begin()
         CATransaction.setDisableActions(true)

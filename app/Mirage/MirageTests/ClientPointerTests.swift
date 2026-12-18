@@ -79,6 +79,16 @@ struct ClientPointerTests {
         #expect(client.selectedDisplayID == 2)
     }
 
+    @Test func eachDisplayKeepsItsZoom() async throws {
+        let (client, _) = try await connected()
+        client.rememberZoom(2.5, on: 1)
+        client.rememberZoom(nil, on: 2)
+        #expect(client.displayZooms == [1: 2.5])
+        // Switching between fit and fill starts every display over.
+        await client.handle(.toggleZoomToFill)
+        #expect(client.displayZooms.isEmpty)
+    }
+
     @Test func zoomToFillIsRemembered() async throws {
         let (client, _) = try await connected()
         #expect(!client.zoomsToFill)

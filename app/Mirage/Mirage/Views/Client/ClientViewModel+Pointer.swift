@@ -38,8 +38,15 @@ extension ClientViewModel {
         sendInput(.pointerMove(display: id, x: center.x, y: center.y))
     }
 
+    /// A pinch ended on a display; `nil` when it came back to fit or fill.
+    func rememberZoom(_ scale: Double?, on display: UInt32) {
+        displayZooms[display] = scale
+    }
+
     func setZoomsToFill(_ fills: Bool) {
         zoomsToFill = fills
+        // Every display goes back to the new resting zoom.
+        displayZooms = [:]
         defaults.set(fills, forKey: MiragePreferences.Key.zoomsToFill)
     }
 }

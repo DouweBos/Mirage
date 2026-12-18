@@ -110,6 +110,10 @@ private struct StreamViewRepresentable: UIViewRepresentable {
             client?.focusDisplay(id)
         }
         view.onPaste = { [weak client] in client?.pasteFromDevice() }
+        view.onZoomChange = { [weak client, weak view] scale in
+            guard let id = view?.displayID else { return }
+            client?.rememberZoom(scale.map(Double.init), on: id)
+        }
         view.crossEdge = { [weak client, weak view] edge, position in
             guard let id = view?.displayID, let client else { return false }
             return client.crossEdge(from: id, edge: edge, at: position)
@@ -121,10 +125,14 @@ private struct StreamViewRepresentable: UIViewRepresentable {
     }
 
     func updateUIView(_ view: StreamView, context: Context) {
+        let showsNewDisplay = view.displayID != display.id
         view.displayID = display.id
         view.isInteractive = isInteractive
         view.usesTouchMode = usesTouchMode
         view.zoomsToFill = zoomsToFill
+        if showsNewDisplay, isInteractive {
+            view.restoreZoom(client.displayZooms[display.id].map { CGFloat($0) })
+        }
         if let pointer = client.macPointer, pointer.display == display.id {
             view.macPointerMoved(to: CGPoint(x: pointer.x, y: pointer.y))
         }
