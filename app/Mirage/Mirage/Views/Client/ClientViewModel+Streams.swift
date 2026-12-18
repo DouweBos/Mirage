@@ -128,6 +128,12 @@ extension ClientViewModel {
         if let own = displays.first(where: \.isVirtual) { pickDisplay(own.id) }
     }
 
+    func setHidesMacScreen(_ hides: Bool) {
+        hidesMacScreen = hides
+        defaults.set(hides, forKey: MiragePreferences.Key.hidesMacScreen)
+        if isConnected { connection.send(.setCurtain(drawn: hides)) }
+    }
+
     /// Follows the Mac's focus onto this device's own display, which it turns on.
     func setFollowsFocus(_ enabled: Bool) {
         followsFocus = enabled

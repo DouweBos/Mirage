@@ -195,12 +195,20 @@ final class HostSession {
         case let .unsubscribe(channel): stopStream(channel, reason: nil)
         case let .requestKeyframe(channel): streams[channel]?.requestKeyframe()
         case let .input(event): services.input.post(event)
-        case let .setAudio(enabled): setAudio(enabled)
+        case .setAudio, .setCurtain: applySetting(message)
         case .requestVirtualDisplay, .releaseVirtualDisplay, .moveFocusedWindow, .followFocus: handleVirtualDisplay(message)
         case let .clipboard(item): services.clipboard.write(item)
         case .ping, .pong: handleTiming(message)
         case .goodbye: tearDown()
         default: throw MirageError.unexpectedFrame
+        }
+    }
+
+    private func applySetting(_ message: WireMessage) {
+        switch message {
+        case let .setAudio(enabled): setAudio(enabled)
+        case let .setCurtain(drawn): services.curtain.draw(drawn)
+        default: break
         }
     }
 

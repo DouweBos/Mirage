@@ -18,6 +18,7 @@ enum MiragePreferences {
         static let usesTouchMode = "usesTouchMode"
         static let matchesDeviceResolution = "matchesDeviceResolution"
         static let followsFocus = "followsFocus"
+        static let hidesMacScreen = "hidesMacScreen"
         static let splitAxis = "splitAxis"
         static let zoomsToFill = "zoomsToFill"
     }

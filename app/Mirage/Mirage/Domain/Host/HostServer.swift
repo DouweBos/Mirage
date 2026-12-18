@@ -178,6 +178,7 @@ final class HostServer: HostServerProtocol {
         guard session === active else { return }
         active = nil
         services.power.preventDisplaySleep(false)
+        services.curtain.draw(false)
         services.virtualDisplays.releaseAll()
         publishClient()
     }

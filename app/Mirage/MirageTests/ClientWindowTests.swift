@@ -43,4 +43,19 @@ struct ClientWindowTests {
         #expect(!client.followsFocus)
         #expect(connection.sent.contains { if case .followFocus(nil) = $0 { true } else { false } })
     }
+
+    @Test func hidingTheMacsScreenIsSentAndRemembered() async throws {
+        let name = "MirageTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defaults.removePersistentDomain(forName: name)
+        let connection = MockHostConnection()
+        connection.pairedHosts = MockData.hosts.map { var host = $0; host.isPaired = true; return host }
+        let client = ClientViewModel(browser: MockHostBrowser(), connection: connection, clipboard: MockClipboard(), defaults: defaults)
+        await client.start()
+        await client.connect(to: try #require(client.hosts.first))
+
+        client.setHidesMacScreen(true)
+        #expect(connection.sent.last == .setCurtain(drawn: true))
+        #expect(defaults.bool(forKey: MiragePreferences.Key.hidesMacScreen))
+    }
 }

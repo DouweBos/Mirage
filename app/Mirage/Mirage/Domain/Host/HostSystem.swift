@@ -22,6 +22,7 @@ struct HostServices {
     let input: InputInjector
     let virtualDisplays: VirtualDisplayManager
     let power: PowerAssertion
+    let curtain: Curtain
     let notifier: PairingNotifier
     let usesTestPattern: Bool
 
@@ -29,7 +30,7 @@ struct HostServices {
         HostServices(identity: KeychainIdentityStore().identity(), hostName: Host.current().localizedName ?? "Mac",
                      macAddresses: NetworkInterfaces.macAddresses(), displays: displays, clipboard: SystemClipboard(),
                      permissions: permissions, input: InputInjector(isDryRun: LaunchOptions.usesDryRunInput),
-                     virtualDisplays: VirtualDisplayManager(), power: PowerAssertion(), notifier: PairingNotifier(),
+                     virtualDisplays: VirtualDisplayManager(), power: PowerAssertion(), curtain: Curtain(), notifier: PairingNotifier(),
                      usesTestPattern: LaunchOptions.usesTestPattern)
     }
 }

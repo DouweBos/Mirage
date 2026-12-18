@@ -20,6 +20,8 @@ public nonisolated enum WireMessage: Codable, Hashable, Sendable {
     case requestKeyframe(channel: UInt8)
     case input(InputEvent)
     case setAudio(enabled: Bool)
+    /// Blacks out the Mac's own monitors while connected, so nobody at the Mac sees the screen.
+    case setCurtain(drawn: Bool)
     case requestVirtualDisplay(VirtualDisplayRequest)
     case releaseVirtualDisplay
     /// Moves the Mac's focused window onto the client's own display (made for the request if missing), filling it.

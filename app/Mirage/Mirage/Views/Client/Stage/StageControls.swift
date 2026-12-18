@@ -134,6 +134,9 @@ struct StageControls: View {
             Toggle(isOn: Binding(get: { client.streamsAudio }, set: client.setStreamsAudio)) {
                 Label("Play Mac Sound", systemImage: "speaker.wave.2")
             }
+            Toggle(isOn: Binding(get: { client.hidesMacScreen }, set: client.setHidesMacScreen)) {
+                Label("Hide Mac's Screen", systemImage: "eye.slash")
+            }
             Toggle(isOn: Binding(get: { client.matchesDeviceResolution }, set: client.setMatchesDeviceResolution)) {
                 Label("Extra Display at This Resolution", systemImage: "rectangle.on.rectangle")
             }
