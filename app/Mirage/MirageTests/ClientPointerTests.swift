@@ -71,6 +71,22 @@ struct ClientPointerTests {
         #expect(pointerMoves(connection) == [2])
     }
 
+    @Test func stackedPanesCrossTopToBottom() async throws {
+        let (client, connection) = try await connected()
+        client.setSplitAxis(.stacked)
+        client.showSplit(with: 2)
+        // The Mac has display 2 to the right, but on the iPad it's the pane below.
+        #expect(client.crossEdge(from: 1, edge: .bottom, at: 0.3))
+        #expect(client.macPointer == PointerPosition(display: 2, x: 0.3, y: 0.005))
+        #expect(client.activeDisplayID == 2)
+        client.drivenPointer = nil
+        #expect(client.crossEdge(from: 2, edge: .top, at: 0.6))
+        #expect(client.activeDisplayID == 1)
+        // Nothing above the top pane.
+        #expect(!client.crossEdge(from: 1, edge: .top, at: 0.5))
+        #expect(pointerMoves(connection).suffix(2) == [2, 1])
+    }
+
     @Test func reportsFromBeforeACrossingDontPullTheStageBack() async throws {
         let (client, _) = try await connected()
         client.crossEdge(from: 1, edge: .right, at: 0.5)

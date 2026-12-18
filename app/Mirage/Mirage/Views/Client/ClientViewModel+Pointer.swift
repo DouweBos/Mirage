@@ -24,10 +24,25 @@ extension ClientViewModel {
     @discardableResult
     func crossEdge(from displayID: UInt32, edge: DisplayArrangement.Edge, at position: Double) -> Bool {
         guard let display = displays.first(where: { $0.id == displayID }),
-              let landing = DisplayArrangement.crossing(from: display, edge: edge, at: position, in: displays) else { return false }
+              let landing = paneCrossing(from: displayID, edge: edge, at: position)
+                ?? DisplayArrangement.crossing(from: display, edge: edge, at: position, in: displays) else { return false }
         sendInput(.pointerMove(display: landing.display, x: landing.x, y: landing.y))
         followMacPointer(landing)
         return true
+    }
+
+    /// In a split the panes' own layout comes first: the edge facing the other pane leads into it, wherever the Mac has it.
+    private func paneCrossing(from displayID: UInt32, edge: DisplayArrangement.Edge, at position: Double) -> PointerPosition? {
+        guard let split = splitDisplay?.id, let primary = selectedDisplayID else { return nil }
+        let stacked = splitAxis == .stacked
+        let along = min(max(position, 0.005), 0.995)
+        if displayID == primary, edge == (stacked ? .bottom : .right) {
+            return stacked ? PointerPosition(display: split, x: along, y: 0.005) : PointerPosition(display: split, x: 0.005, y: along)
+        }
+        if displayID == split, edge == (stacked ? .top : .left) {
+            return stacked ? PointerPosition(display: primary, x: along, y: 0.995) : PointerPosition(display: primary, x: 0.995, y: along)
+        }
+        return nil
     }
 
     /// Moves the Mac's pointer to the middle of a display it isn't on yet.
