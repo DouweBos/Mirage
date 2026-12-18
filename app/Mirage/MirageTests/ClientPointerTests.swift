@@ -71,6 +71,14 @@ struct ClientPointerTests {
         #expect(pointerMoves(connection) == [2])
     }
 
+    @Test func reportsFromBeforeACrossingDontPullTheStageBack() async throws {
+        let (client, _) = try await connected()
+        client.crossEdge(from: 1, edge: .right, at: 0.5)
+        // Sent by the Mac while the pointer was still at the laptop's edge.
+        client.followMacPointer(PointerPosition(display: 1, x: 0.999, y: 0.5))
+        #expect(client.selectedDisplayID == 2)
+    }
+
     @Test func zoomToFillIsRemembered() async throws {
         let (client, _) = try await connected()
         #expect(!client.zoomsToFill)

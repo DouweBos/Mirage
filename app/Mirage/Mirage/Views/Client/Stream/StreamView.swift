@@ -52,6 +52,8 @@ final class StreamView: UIView, UIKeyInput {
     var isAtRestingZoom = true
     var laidOutGeometry: (size: CGSize, aspect: CGFloat) = (.zero, 0)
     var edgePush = CGPoint.zero
+    /// Crossed onto another display: this view stops moving the pointer until it's worked in again.
+    var hasHandedOff = false
     var lastLocalPointer: CFTimeInterval = 0
     let pictureLayer = CALayer()
     var pointer = CGPoint(x: 0.5, y: 0.5)
@@ -157,7 +159,10 @@ final class StreamView: UIView, UIKeyInput {
 
     override func becomeFirstResponder() -> Bool {
         let became = super.becomeFirstResponder()
-        if became { RawMouse.shared.target = self }
+        if became {
+            hasHandedOff = false
+            RawMouse.shared.target = self
+        }
         return became
     }
 

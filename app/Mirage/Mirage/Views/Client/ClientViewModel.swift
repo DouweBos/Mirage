@@ -41,6 +41,8 @@ final class ClientViewModel {
     var zoomsToFill: Bool
     /// Where the Mac's pointer is, as the Mac last reported it.
     var macPointer: PointerPosition?
+    /// The display this device last moved the pointer on, and when: reports from before that are stale.
+    @ObservationIgnored var drivenPointer: (display: UInt32, at: ContinuousClock.Instant)?
     var matchesDeviceResolution: Bool
     var externalScreenSize: CGSize?
     /// The last picture of each Mac's screen, by host id.

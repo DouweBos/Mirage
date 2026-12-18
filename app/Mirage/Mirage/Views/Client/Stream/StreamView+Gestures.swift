@@ -61,10 +61,11 @@ extension StreamView: UIGestureRecognizerDelegate, UIPointerInteractionDelegate 
 
     /// Raw mouse movement, at the speed the iPad's own pointer would cross the picture.
     func mouseMoved(by delta: CGPoint) {
-        guard isInteractive else { return }
+        guard isInteractive, !hasHandedOff else { return }
         let rect = pictureRect
         guard rect.width > 0, rect.height > 0 else { return }
-        let gain = 1 + min(hypot(delta.x, delta.y) / 10, 2)
+        // Raw counts run fast; slow ones stay precise, quick flicks speed up a little.
+        let gain = 0.45 * (1 + min(hypot(delta.x, delta.y) / 40, 1))
         let raw = CGPoint(x: pointer.x + delta.x * gain / rect.width, y: pointer.y + delta.y * gain / rect.height)
         pushAgainstEdges(raw, in: rect)
         movePointer(to: CGPoint(x: min(max(raw.x, 0), 1), y: min(max(raw.y, 0), 1)))
@@ -149,9 +150,14 @@ extension StreamView: UIGestureRecognizerDelegate, UIPointerInteractionDelegate 
             return
         }
         guard recognizer.state == .changed else {
-            if recognizer.state == .began { lastPanTranslation = .zero }
+            if recognizer.state == .began {
+                lastPanTranslation = .zero
+                hasHandedOff = false
+            }
             return
         }
+        // The rest of a swipe that carried the pointer onto another display belongs to that display.
+        guard !hasHandedOff else { return }
         let rect = pictureRect
         guard rect.width > 0 else { return }
         // A touch of acceleration, so crossing a large display doesn't take several swipes.

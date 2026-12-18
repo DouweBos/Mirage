@@ -64,6 +64,8 @@ extension StreamView {
             : edgePush.y > threshold ? .bottom : edgePush.y < -threshold ? .top : nil
         guard let edge else { return }
         edgePush = .zero
+        hasHandedOff = true
+        if RawMouse.shared.target === self { RawMouse.shared.target = nil }
         crossEdge(edge, edge == .left || edge == .right ? pointer.y : pointer.x)
     }
 

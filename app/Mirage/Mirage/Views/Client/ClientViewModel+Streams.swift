@@ -71,6 +71,7 @@ extension ClientViewModel {
 
     func sendInput(_ event: InputEvent) {
         guard isConnected else { return }
+        if case let .pointerMove(display, _, _) = event { drivenPointer = (display, .now) }
         connection.send(.input(event))
     }
 
