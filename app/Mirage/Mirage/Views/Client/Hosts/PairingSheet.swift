@@ -26,8 +26,8 @@ struct PairingSheet: View {
                 }
                 CodeCells(code: code, isFocused: isFocused, hasError: client.errorMessage != nil)
                     .modifier(Shake(amount: CGFloat(rejections)))
-                    .background { codeField }
-                    .onTapGesture { isFocused = true }
+                    // On top, so a tap or click lands on the field itself and a hardware keyboard types into it.
+                    .overlay { codeField }
                 if let message = client.errorMessage {
                     Label(message, systemImage: "exclamationmark.triangle.fill")
                         .font(.callout)
@@ -45,7 +45,11 @@ struct PairingSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: client.cancelPairing) }
             }
-            .onAppear { isFocused = true }
+            // Focusing while the sheet is still sliding in doesn't stick.
+            .task {
+                try? await Task.sleep(for: .milliseconds(450))
+                isFocused = true
+            }
             .onChange(of: client.errorMessage) { _, message in
                 guard message != nil else { return }
                 code = ""
@@ -64,7 +68,11 @@ struct PairingSheet: View {
             .textContentType(.oneTimeCode)
         #endif
             .onSubmit(submit)
-            .opacity(0.02)
+            // Invisible but live: the cells draw the digits and the caret.
+            .foregroundStyle(Color.clear)
+            .tint(Color.clear)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
             .accessibilityLabel("Pairing code")
     }
 
