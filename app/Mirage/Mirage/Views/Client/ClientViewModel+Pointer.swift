@@ -9,8 +9,8 @@ import MirageKit
 extension ClientViewModel {
     /// The Mac reported its pointer, moved from here or at the Mac itself.
     func followMacPointer(_ position: PointerPosition) {
-        // Moved from here a moment ago onto another display: this report was sent before that and is stale.
-        if let driven = drivenPointer, driven.display != position.display, ContinuousClock.now - driven.at < .milliseconds(500) {
+        // While this device drives the pointer the stage is its call; reports then only echo, often late.
+        if let driven = drivenPointer, ContinuousClock.now - driven.at < .milliseconds(1500), driven.display != position.display {
             return
         }
         macPointer = position

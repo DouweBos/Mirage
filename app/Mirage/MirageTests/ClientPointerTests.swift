@@ -71,6 +71,19 @@ struct ClientPointerTests {
         #expect(pointerMoves(connection) == [2])
     }
 
+    @Test func lateEchoesWhileDrivingDontSwitchBack() async throws {
+        let (client, _) = try await connected()
+        client.crossEdge(from: 1, edge: .right, at: 0.5)
+        // Still driving a second later; a slow report from the old display arrives.
+        client.drivenPointer = (2, ContinuousClock.now - .seconds(1))
+        client.followMacPointer(PointerPosition(display: 1, x: 0.99, y: 0.5))
+        #expect(client.selectedDisplayID == 2)
+        // Once this device has let go, the Mac's own pointer leads again.
+        client.drivenPointer = (2, ContinuousClock.now - .seconds(2))
+        client.followMacPointer(PointerPosition(display: 1, x: 0.5, y: 0.5))
+        #expect(client.selectedDisplayID == 1)
+    }
+
     @Test func stackedPanesCrossTopToBottom() async throws {
         let (client, connection) = try await connected()
         client.setSplitAxis(.stacked)

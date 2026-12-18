@@ -80,9 +80,16 @@ extension StreamView: UIGestureRecognizerDelegate, UIPointerInteractionDelegate 
         RawMouse.shared.drivesPointer ? mouseOwner.pointer : normalized(touch.location(in: self))
     }
 
+    /// In trackpad mode fingers act on the stream with the pointer, whichever pane they're on; touch mode acts where they land.
+    private var fingerOwner: StreamView {
+        usesTouchMode ? self : RawMouse.shared.target ?? self
+    }
+
     /// Clicks and drags from a trackpad or mouse arrive as indirect-pointer touches, with the button that's down.
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-        if isInteractive {
+        let isFinger = touches.contains { $0.type == .direct }
+        // A finger in trackpad mode doesn't pull the pointer's pane over to where it landed.
+        if isInteractive, !isFinger || fingerOwner === self {
             if !isFirstResponder { becomeFirstResponder() }
             onActivate()
         }
@@ -130,13 +137,13 @@ extension StreamView: UIGestureRecognizerDelegate, UIPointerInteractionDelegate 
     }
 
     @objc private func tapped(_ recognizer: UITapGestureRecognizer) {
-        let point = usesTouchMode ? normalized(recognizer.location(in: self)) : pointer
-        click(.left, at: point)
+        let owner = fingerOwner
+        owner.click(.left, at: usesTouchMode ? normalized(recognizer.location(in: self)) : owner.pointer)
     }
 
     @objc private func twoFingerTapped(_ recognizer: UITapGestureRecognizer) {
-        let point = usesTouchMode ? normalized(recognizer.location(in: self)) : pointer
-        click(.right, at: point)
+        let owner = fingerOwner
+        owner.click(.right, at: usesTouchMode ? normalized(recognizer.location(in: self)) : owner.pointer)
     }
 
     /// Touch mode drags from where the finger lands; trackpad mode moves the pointer by the finger's travel.
@@ -164,14 +171,17 @@ extension StreamView: UIGestureRecognizerDelegate, UIPointerInteractionDelegate 
             }
             return
         }
-        // The rest of a swipe that carried the pointer onto another display belongs to that display.
+        // The rest of a swipe that carried the pointer onto another pane moves it there.
+        fingerOwner.fingerMoved(by: CGPoint(x: translation.x - lastPanTranslation.x, y: translation.y - lastPanTranslation.y))
+    }
+
+    private func fingerMoved(by delta: CGPoint) {
+        // Until the pane the pointer crossed to takes over, the rest of the swipe isn't this display's.
         guard !hasHandedOff else { return }
         let rect = pictureRect
         guard rect.width > 0 else { return }
         // A touch of acceleration, so crossing a large display doesn't take several swipes.
-        let delta = CGPoint(x: translation.x - lastPanTranslation.x, y: translation.y - lastPanTranslation.y)
-        let speed = hypot(delta.x, delta.y)
-        let gain = 1.2 + min(speed / 12, 2.5)
+        let gain = 1.2 + min(hypot(delta.x, delta.y) / 12, 2.5)
         let raw = CGPoint(x: pointer.x + delta.x * gain / rect.width, y: pointer.y + delta.y * gain / rect.height)
         pushAgainstEdges(raw, in: rect)
         movePointer(to: CGPoint(x: min(max(raw.x, 0), 1), y: min(max(raw.y, 0), 1)))
