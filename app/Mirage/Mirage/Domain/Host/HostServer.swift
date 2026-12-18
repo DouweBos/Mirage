@@ -7,9 +7,11 @@
 import AppKit
 import MirageKit
 import Network
+import OSLog
 
 final class HostServer: HostServerProtocol {
     private let services: HostServices
+    private let log = Logger(subsystem: "dev.houwert.mirage", category: "server")
     private let trust = TrustStore(key: MiragePreferences.Key.trustedClients)
     private var throttle = PairingThrottle()
     private var listener: NWListener?
@@ -113,7 +115,12 @@ final class HostServer: HostServerProtocol {
 
     private func accept(_ connection: NWConnection) {
         // Unauthenticated connections are cheap to open; cap them so a flood can't exhaust the Mac.
-        guard pending.count < 8 else { connection.cancel(); return }
+        guard pending.count < 8 else {
+            log.error("refused \(String(describing: connection.endpoint), privacy: .public): too many pending")
+            connection.cancel()
+            return
+        }
+        log.notice("accepted \(String(describing: connection.endpoint), privacy: .public)")
         let session = HostSession(connection: FramedConnection(connection: connection, label: "host.session"),
                                   services: services, trust: trust, server: self)
         pending[session.id] = session

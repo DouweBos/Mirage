@@ -7,6 +7,7 @@
 import CoreGraphics
 import Foundation
 import MirageKit
+import OSLog
 
 final class HostSession {
     private enum Stage {
@@ -19,6 +20,7 @@ final class HostSession {
     }
 
     let id = UUID()
+    private let log = Logger(subsystem: "dev.houwert.mirage", category: "session")
     private let connection: FramedConnection
     private let services: HostServices
     private let trust: TrustStore
@@ -75,6 +77,7 @@ final class HostSession {
 
     /// Says why, then closes; the client shows the notice.
     func close(notice: String?) {
+        log.notice("closing \(self.clientName, privacy: .public): \(notice ?? "no notice", privacy: .public)")
         if let notice { connection.send(.notice(notice)) }
         connection.send(.goodbye)
         connection.finish()
@@ -101,9 +104,11 @@ final class HostSession {
             do {
                 try handle(frame)
             } catch {
+                log.error("frame failed in \(String(describing: self.stage), privacy: .public): \(error, privacy: .public)")
                 close(notice: (error as? LocalizedError)?.errorDescription)
             }
-        case .closed:
+        case let .closed(error):
+            log.notice("connection closed in \(String(describing: self.stage), privacy: .public): \(String(describing: error), privacy: .public)")
             tearDown()
         }
     }
@@ -124,6 +129,7 @@ final class HostSession {
         let reply = try handshake.receive(clientHelloData: frame.payload)
         clientName = handshake.clientName ?? clientName
         if let key = handshake.clientIdentityKey, !trust.trusts(key), let reason = server?.admitPairing(self) {
+            log.notice("refused pairing \(self.clientName, privacy: .public): \(reason, privacy: .public)")
             connection.send(.handshake(try HandshakeMessage.rejected(reason: reason).encoded()))
             connection.finish()
             tearDown()

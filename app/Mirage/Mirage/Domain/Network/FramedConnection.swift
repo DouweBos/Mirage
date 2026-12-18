@@ -20,6 +20,8 @@ nonisolated final class FramedConnection: @unchecked Sendable {
     private let lock = NSLock()
     private var framer = MessageFramer()
     private var channel: SecureChannel?
+    /// Sealed frames that arrived before `secure(with:)`: a peer may send them in the same packet as its last handshake.
+    private var held: [Frame] = []
     private var pendingBytes = 0
     private var isClosed = false
     private var isFinishing = false
@@ -88,6 +90,19 @@ nonisolated final class FramedConnection: @unchecked Sendable {
     /// From here on every frame but handshakes is sealed and opened with `channel`.
     func secure(with channel: SecureChannel) {
         lock.withLock { self.channel = channel }
+        // On the receive queue, so held frames come out before anything received after them.
+        queue.async { [weak self] in self?.releaseHeld() }
+    }
+
+    private func releaseHeld() {
+        while let frame = lock.withLock({ held.isEmpty ? nil : held.removeFirst() }) {
+            do {
+                emit(.frame(try open(frame)))
+            } catch {
+                close(error)
+                return
+            }
+        }
     }
 
     func send(_ message: WireMessage) {
@@ -137,6 +152,7 @@ nonisolated final class FramedConnection: @unchecked Sendable {
             if let data, !data.isEmpty {
                 do {
                     for frame in try lock.withLock({ try self.framer.append(data) }) {
+                        if try hold(frame) { continue }
                         emit(.frame(try open(frame)))
                     }
                 } catch {
@@ -151,6 +167,16 @@ nonisolated final class FramedConnection: @unchecked Sendable {
             } else {
                 receive()
             }
+        }
+    }
+
+    /// Keeps a sealed frame back until the channel exists, and anything after it so the order holds.
+    private func hold(_ frame: Frame) throws -> Bool {
+        try lock.withLock {
+            guard frame.kind != .handshake, channel == nil || !held.isEmpty else { return false }
+            guard held.count < 16 else { throw MirageError.unexpectedFrame }
+            held.append(frame)
+            return true
         }
     }
 
