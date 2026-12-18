@@ -1,0 +1,384 @@
+require "cgi"
+require "tempfile"
+
+default_platform(:mac)
+
+TEAM_ID  = "CKZT75PN5T"
+REPO     = "DouweBos/Mirage"
+PROJECT  = "app/Mirage/Mirage.xcodeproj"
+SCHEME   = "Mirage"
+# The houwert.dev proxy serves the appcast and archives from this repo's releases.
+DOWNLOADS = "https://houwert.dev/mirage/updates/"
+ROOT     = File.expand_path("..", __dir__)
+DIST     = File.join(ROOT, "dist")
+CHANGESETS = File.join(ROOT, ".changeset")
+BUMPS = %w[patch minor].freeze
+
+# Bundle ids: these must match MIRAGE_BUNDLE_ID_PREFIX in app/Mirage/Config/Mirage.xcconfig.
+# One multiplatform target, so the iPad app has the Mac app's id.
+IOS_APP_ID    = "dev.houwert.mirage"
+# For app extensions, once there are any: they share state with the app through this group.
+IOS_APP_GROUP = "group.dev.houwert.mirage"
+# Target name => bundle id, for the App Store profiles each one signs with.
+IOS_TARGETS = { "Mirage" => IOS_APP_ID }.freeze
+
+# Raise only if builds were ever uploaded with higher numbers than the workflow's run number.
+BUILD_NUMBER_OFFSET = 0
+
+# CI Mac runners and Apple's notary service fail now and then for a moment
+# ("Resource busy", a request timeout); a release shouldn't die on one.
+def sh_retrying(command, attempts: 4, pause: 20)
+  (1..attempts).each do |attempt|
+    begin
+      return sh(command)
+    rescue StandardError => e
+      raise if attempt == attempts
+      UI.important("Attempt #{attempt} of #{attempts} failed (#{e.message.lines.first&.strip}); retrying in #{pause}s")
+      sleep(pause)
+    end
+  end
+end
+
+# Sparkle and TestFlight order builds by CFBundleVersion: the workflow's run number keeps it growing,
+# and both legs of one run share it.
+def ci_build_number
+  run = ENV["GITHUB_RUN_NUMBER"].to_s
+  UI.user_error!("GITHUB_RUN_NUMBER is not set: release builds come from the GitHub workflow") if run.empty?
+  (run.to_i + BUILD_NUMBER_OFFSET).to_s
+end
+
+def channel_option(options)
+  channel = options.fetch(:channel, "beta").to_s
+  UI.user_error!("channel must be beta or production") unless %w[beta production].include?(channel)
+  channel
+end
+
+# CI caches cloned packages here; locally they stay in the build's derived data.
+def spm_clone_dir
+  ENV["SPM_CLONE_DIR"].to_s.empty? ? nil : ENV["SPM_CLONE_DIR"]
+end
+
+# `.changeset/*.md`: front matter `"mirage": minor|patch`, then a user-facing note (a "- " list gives several).
+# There's no major: Mirage stays 0.x until 1.0 is tagged deliberately.
+def changesets
+  Dir[File.join(CHANGESETS, "*.md")].sort.map do |path|
+    front, body = File.read(path).match(/\A---\s*\n(.*?)\n---\s*\n(.*)\z/m)&.captures
+    bump = front.to_s[/"?mirage"?\s*:\s*(\w+)/, 1]
+    UI.user_error!("#{File.basename(path)} needs front matter `\"mirage\": minor` or `\"mirage\": patch`") unless BUMPS.include?(bump)
+    lines = body.to_s.strip.lines.map(&:strip).reject(&:empty?)
+    notes = lines.all? { |line| line.start_with?("- ") } ? lines.map { |line| line.delete_prefix("- ") } : [lines.join(" ")]
+    { path: path, bump: bump, notes: notes.reject(&:empty?) }
+  end
+end
+
+# The version, notes and changesets this commit releases. Reads changesets and tags and changes nothing,
+# so the Mac and iPad legs and the publish job all derive the same release.
+def pending_release(channel)
+  pending = changesets
+  UI.user_error!("No changesets in .changeset/, so there's nothing to release") if pending.empty?
+  bump = pending.map { |changeset| changeset[:bump] }.max_by { |level| BUMPS.index(level) }
+  base = next_version(last_stable_version, bump)
+  version = if channel == "production"
+              base
+            else
+              existing = sh("git", "tag", "-l", "v#{base}-beta.*", log: false).lines.map { |t| t[/-beta\.(\d+)$/, 1].to_i }
+              "#{base}-beta.#{(existing.max || 0) + 1}"
+            end
+  UI.user_error!("v#{version} already exists") if git_tag_exists(tag: "v#{version}")
+  { version: version, pending: pending, notes: pending.flat_map { |changeset| changeset[:notes] } }
+end
+
+# Production tags are plain v<x.y.z>; before the first one the betas already count from 0.1.0.
+def last_stable_version
+  stable = sh("git", "tag", "-l", "v*", log: false).lines.map(&:strip).grep(/\Av\d+\.\d+\.\d+\z/)
+  stable.map { |tag| tag.delete_prefix("v") }.max_by { |version| Gem::Version.new(version) } || "0.1.0"
+end
+
+def next_version(stable, bump)
+  major, minor, patch = stable.split(".").map(&:to_i)
+  bump == "minor" ? "#{major}.#{minor + 1}.0" : "#{major}.#{minor}.#{patch + 1}"
+end
+
+def load_app_store_connect_api_key
+  %w[APP_STORE_CONNECT_API_KEY_ID APP_STORE_CONNECT_API_KEY_ISSUER_ID APP_STORE_CONNECT_API_KEY_CONTENT].each do |key|
+    UI.user_error!("Missing #{key}") if ENV[key].to_s.empty?
+  end
+  app_store_connect_api_key(
+    key_id: ENV["APP_STORE_CONNECT_API_KEY_ID"],
+    issuer_id: ENV["APP_STORE_CONNECT_API_KEY_ISSUER_ID"],
+    key_content: ENV["APP_STORE_CONNECT_API_KEY_CONTENT"],
+    in_house: false
+  )
+end
+
+platform :mac do
+  desc "Install the Developer ID cert from the shared match repo."
+  lane :certs do
+    match(type: "developer_id", readonly: true, platform: "macos", skip_provisioning_profiles: true,
+          api_key: ENV["APP_STORE_CONNECT_API_KEY_ID"] ? load_app_store_connect_api_key : nil)
+  end
+
+  # The version comes from the pending changesets' largest bump. Betas are v<next>-beta.N and leave the changesets
+  # in place; a production release rolls them into CHANGELOG.md and deletes them.
+  desc "Build and notarize Mirage Host with its Sparkle appcast and DMG: channel:beta|production. " \
+       "publish:false stops before tagging and lists the assets in release-assets.txt for the publish lane."
+  lane :release do |options|
+    channel = channel_option(options)
+    publish = options.fetch(:publish, true).to_s != "false"
+    ensure_git_branch(branch: "main")
+    ensure_git_status_clean unless options[:allow_dirty]
+
+    release = pending_release(channel)
+    version = release[:version]
+    build = ci_build_number
+    UI.success("Building Mirage Host #{version} (#{build}) on #{channel}")
+
+    api_key = load_app_store_connect_api_key
+    match(type: "developer_id", readonly: true, api_key: api_key, platform: "macos", skip_provisioning_profiles: true)
+
+    sh("rm", "-rf", DIST)
+    build_mac_app(
+      project: File.join(ROOT, PROJECT),
+      scheme: SCHEME,
+      configuration: "Release",
+      # The target is multiplatform; only the Mac build ships through Sparkle.
+      destination: "generic/platform=macOS",
+      export_method: "developer-id",
+      export_team_id: TEAM_ID,
+      output_directory: DIST,
+      output_name: "Mirage",
+      skip_package_pkg: true,
+      cloned_source_packages_path: spm_clone_dir,
+      xcargs: "MARKETING_VERSION=#{version} CURRENT_PROJECT_VERSION=#{build} " \
+              "CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY='Developer ID Application' DEVELOPMENT_TEAM=#{TEAM_ID}"
+    )
+    app = File.join(DIST, "Mirage.app")
+    sign_sparkle(app)
+    notarize_app(app)
+
+    feed = File.join(DIST, "appcast")
+    archive = File.join(feed, "Mirage-#{version}.zip")
+    zip(path: app, output_path: archive, symlinks: true)
+    appcast = update_appcast(feed, version, channel, release[:notes])
+    disk_image = make_disk_image(app, version)
+    notarize_file(disk_image)
+
+    assets = [archive, appcast, disk_image]
+    if publish
+      publish_release(release, channel, assets)
+    else
+      File.write(File.join(ROOT, "release-assets.txt"), assets.join("\n") + "\n")
+      UI.success("Built #{assets.map { |a| File.basename(a) }.join(", ")}; not published")
+    end
+  end
+
+  # Runs once both build legs have passed, from the same commit, so it derives the same version.
+  desc "Tag and publish the release the build legs made: channel:beta|production. Reads the assets from release-dist/."
+  lane :publish do |options|
+    channel = channel_option(options)
+    ensure_git_branch(branch: "main")
+    release = pending_release(channel)
+    version = release[:version]
+    dist = File.join(ROOT, "release-dist")
+    assets = ["Mirage-#{version}.zip", "appcast.xml", "Mirage-#{version}.dmg"].map { |name| File.join(dist, name) }
+    missing = assets.reject { |path| File.exist?(path) }
+    UI.user_error!("Missing release assets: #{missing.map { |p| File.basename(p) }.join(", ")}") unless missing.empty?
+    publish_release(release, channel, assets)
+  end
+
+  def publish_release(release, channel, assets)
+    version = release[:version]
+    record_release(version, release[:notes], release[:pending]) if channel == "production"
+    tag = "v#{version}"
+    add_git_tag(tag: tag)
+    push_git_tags(tag: tag)
+    set_github_release(
+      repository_name: REPO,
+      api_bearer: ENV.fetch("GITHUB_TOKEN"),
+      tag_name: tag,
+      name: "Mirage #{version}",
+      description: release[:notes].map { |line| "- #{line}" }.join("\n"),
+      is_prerelease: channel == "beta",
+      upload_assets: assets
+    )
+  end
+
+  # Prepends the release to CHANGELOG.md, deletes the changesets it used, and pushes that as the tagged commit.
+  def record_release(version, notes, pending)
+    changelog = File.join(ROOT, "CHANGELOG.md")
+    previous = File.exist?(changelog) ? File.read(changelog).sub(/\A# Changelog\s*/, "") : ""
+    entry = "## #{version}\n\n#{notes.map { |line| "- #{line}" }.join("\n")}\n"
+    File.write(changelog, "# Changelog\n\n#{entry}\n#{previous}".rstrip + "\n")
+    pending.each { |changeset| File.delete(changeset[:path]) }
+    git_add(path: ["CHANGELOG.md", ".changeset"])
+    git_commit(path: ["CHANGELOG.md", ".changeset"], message: "chore(release): v#{version}", allow_nothing_to_commit: false)
+    push_to_git_remote(remote: "origin", local_branch: "main", remote_branch: "main", tags: false)
+  end
+
+  # Carries the previous appcast forward and adds this release, signed with the Sparkle key.
+  def update_appcast(feed, version, channel, notes)
+    previous = sh("gh", "release", "list", "--repo", REPO, "--exclude-drafts", "--limit", "1",
+                  "--json", "tagName", "-q", ".[0].tagName", log: false).strip
+    unless previous.empty?
+      sh("gh", "release", "download", previous, "--repo", REPO, "--pattern", "appcast.xml", "--dir", feed) do |status, _|
+        UI.important("No appcast on #{previous}; starting a new one") unless status.success?
+      end
+    end
+
+    escaped = notes.map { |line| "<li>#{CGI.escapeHTML(line)}</li>" }.join
+    File.write(File.join(feed, "Mirage-#{version}.html"), "<ul>#{escaped}</ul>\n")
+
+    args = [sparkle_tool("generate_appcast"), "--download-url-prefix", DOWNLOADS, "--embed-release-notes", "--maximum-deltas", "0"]
+    args += ["--channel", "beta"] if channel == "beta"
+    key = ENV["SPARKLE_PRIVATE_KEY"].to_s
+    if key.empty?
+      sh(*args, "--account", "mirage", feed)
+    else
+      Tempfile.create("sparkle-key") do |file|
+        file.write(key)
+        file.flush
+        sh(*args, "--ed-key-file", file.path, feed)
+      end
+    end
+    File.join(feed, "appcast.xml")
+  end
+
+  # The export leaves Sparkle's nested helpers with Sparkle's own signature, which notarization rejects.
+  def sign_sparkle(app)
+    sparkle = File.join(app, "Contents/Frameworks/Sparkle.framework")
+    sign = ["codesign", "--force", "--sign", "Developer ID Application", "--options", "runtime", "--timestamp"]
+    sh(*sign, File.join(sparkle, "Versions/B/XPCServices/Installer.xpc"))
+    sh(*sign, "--preserve-metadata=entitlements", File.join(sparkle, "Versions/B/XPCServices/Downloader.xpc"))
+    sh(*sign, File.join(sparkle, "Versions/B/Autoupdate"))
+    sh(*sign, File.join(sparkle, "Versions/B/Updater.app"))
+    sh(*sign, sparkle)
+    sh(*sign, "--preserve-metadata=entitlements,requirements,flags", app)
+    sh("codesign", "--verify", "--deep", "--strict", app)
+  end
+
+  # notarytool takes a zip, not an app: submit one, then staple the ticket to the app itself.
+  def notarize_app(app)
+    Dir.mktmpdir do |dir|
+      zip = File.join(dir, "#{File.basename(app, ".app")}.zip")
+      sh(["ditto", "-c", "-k", "--keepParent", app, zip].shelljoin)
+      notarize_file(zip, staple: false)
+    end
+    sh(["xcrun", "stapler", "staple", app].shelljoin)
+  end
+
+  def notarize_file(path, staple: true)
+    prepare_notarize_env
+    sh_retrying([
+      "xcrun", "notarytool", "submit", path, "--wait",
+      "--key", ENV["APPLE_API_KEY"], "--key-id", ENV["APPLE_API_KEY_ID"], "--issuer", ENV["APPLE_API_ISSUER"],
+    ].shelljoin)
+    sh(["xcrun", "stapler", "staple", path].shelljoin) if staple
+  end
+
+  # Writes the App Store Connect key where notarytool can read it, for this run only.
+  def prepare_notarize_env
+    return if ENV["APPLE_API_KEY"]
+    key_path = File.join(ROOT, ".fastlane-api-key.p8")
+    File.write(key_path, ENV.fetch("APP_STORE_CONNECT_API_KEY_CONTENT"))
+    at_exit { File.delete(key_path) if File.exist?(key_path) }
+    ENV["APPLE_API_KEY"] = key_path
+    ENV["APPLE_API_KEY_ID"] = ENV.fetch("APP_STORE_CONNECT_API_KEY_ID")
+    ENV["APPLE_API_ISSUER"] = ENV.fetch("APP_STORE_CONNECT_API_KEY_ISSUER_ID")
+  end
+
+  # First installs come from the DMG; Sparkle updates use the zip.
+  def make_disk_image(app, version)
+    stage = Dir.mktmpdir
+    FileUtils.cp_r(app, stage)
+    File.symlink("/Applications", File.join(stage, "Applications"))
+    output = File.join(DIST, "Mirage-#{version}.dmg")
+    sh_retrying(["hdiutil", "create", "-quiet", "-volname", "Mirage Host", "-srcfolder", stage, "-ov", "-format", "UDZO", output].shelljoin)
+    sh("codesign", "--sign", "Developer ID Application", "--timestamp", output)
+    output
+  ensure
+    FileUtils.rm_rf(stage) if stage
+  end
+
+  # Sparkle's command-line tools at the version the app links.
+  def sparkle_tool(name)
+    cached = spm_clone_dir && File.join(spm_clone_dir, "artifacts/sparkle/Sparkle/bin", name)
+    return cached if cached && File.executable?(cached)
+
+    resolved = JSON.parse(File.read(File.join(ROOT, PROJECT, "project.xcworkspace/xcshareddata/swiftpm/Package.resolved")))
+    version = resolved["pins"].find { |pin| pin["identity"] == "sparkle" }["state"]["version"]
+    dir = File.expand_path("~/Library/Caches/mirage-release/sparkle-#{version}")
+    unless File.executable?(File.join(dir, "bin", name))
+      FileUtils.mkdir_p(dir)
+      sh("curl -fsSL https://github.com/sparkle-project/Sparkle/releases/download/#{version}/Sparkle-#{version}.tar.xz | tar -xJ -C #{dir.shellescape}")
+    end
+    File.join(dir, "bin", name)
+  end
+end
+
+platform :ios do
+  desc "One-time, local: create the iPad app in App Store Connect and the App Store profiles TestFlight builds sign with. " \
+       "Logs in with your Apple ID (App Store Connect API keys can't create apps). Pass name: for the App Store name."
+  lane :testflight_setup do |options|
+    produce(
+      app_identifier: IOS_APP_ID,
+      app_name: options.fetch(:name, "Mirage"),
+      language: "en-US",
+      sku: "mirage",
+      # Pass skip_devcenter:true when development signing already registered the App ID.
+      skip_devcenter: options.fetch(:skip_devcenter, false)
+    )
+    # Extensions get their own App IDs, all in the app's group.
+    IOS_TARGETS.each do |target, bundle_id|
+      next if bundle_id == IOS_APP_ID
+      produce(app_identifier: bundle_id, app_name: "Mirage #{target.delete_prefix('Mirage')}",
+              skip_itc: true, enable_services: { app_group: "on" })
+      # fastlane has no action for this; `produce` above left Produce.config on this bundle id.
+      require "produce/group"
+      Produce::Group.new.associate(nil, [IOS_APP_GROUP])
+    end
+    # The Matchfile skips profiles for the Mac's Developer ID cert; every iPad target needs one.
+    match(type: "appstore", platform: "ios", app_identifier: IOS_TARGETS.values, readonly: false,
+          skip_provisioning_profiles: false)
+  end
+
+  desc "Build the iPad app and upload it to TestFlight: channel:beta|production. The Release workflow runs it in " \
+       "parallel with the Mac build, so both share a version and build number. Needs the profiles from testflight_setup."
+  lane :testflight do |options|
+    channel = channel_option(options)
+    api_key = load_app_store_connect_api_key
+    match(type: "appstore", platform: "ios", app_identifier: IOS_TARGETS.values, readonly: true, api_key: api_key,
+          skip_provisioning_profiles: false)
+
+    release = pending_release(channel)
+    # App Store versions are plain x.y.z, so a beta drops its suffix; the build number tells them apart.
+    version = release[:version].sub(/-.*\z/, "")
+    build = ci_build_number
+    out = File.join(ROOT, "release-ios")
+    FileUtils.rm_rf(out)
+
+    # Release signs iPad builds with match's App Store profile through the target's [sdk=iphoneos*] settings,
+    # which leaves the Mac's Developer ID signing alone.
+    ipa = build_app(
+      project: File.join(ROOT, PROJECT),
+      scheme: SCHEME,
+      configuration: "Release",
+      destination: "generic/platform=iOS",
+      export_method: "app-store",
+      export_options: { provisioningProfiles: IOS_TARGETS.values.to_h { |id| [id, "match AppStore #{id}"] } },
+      output_directory: out,
+      cloned_source_packages_path: spm_clone_dir || File.join(out, "SourcePackages"),
+      # System git, so a CI url.insteadOf reaches private packages.
+      xcargs: "-scmProvider system MARKETING_VERSION=#{version} CURRENT_PROJECT_VERSION=#{build}"
+    )
+
+    upload_to_testflight(
+      api_key: api_key,
+      # The Appfile's app_identifier is the Mac app's.
+      app_identifier: IOS_APP_ID,
+      ipa: ipa,
+      changelog: release[:notes].map { |line| "- #{line}" }.join("\n")[0, 4000],
+      skip_waiting_for_build_processing: true
+    )
+    UI.success("Uploaded Mirage #{version} (#{build}) to TestFlight")
+  end
+end
