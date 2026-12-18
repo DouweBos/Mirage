@@ -1,7 +1,7 @@
 // Domain/Host/VirtualDisplayManager.swift
 // Mirage
 //
-// An extra Mac display at the client's exact resolution, so nothing is scaled or letterboxed. Gone when the session ends.
+// An extra Mac display at the client's exact resolution, so nothing is scaled or letterboxed. One per session, gone when it ends.
 
 #if os(macOS)
 import CoreGraphics
@@ -11,6 +11,8 @@ final class VirtualDisplayManager {
     /// Marks Mirage's displays so the display list can tell them apart.
     static let vendorID: UInt32 = 0x4D49 // "MI"
     private var display: CGVirtualDisplay?
+    /// Each device gets its own serial, or macOS mixes up their arrangements.
+    private static var nextSerial: UInt32 = 1
 
     var displayID: CGDirectDisplayID? { display?.displayID }
 
@@ -33,7 +35,8 @@ final class VirtualDisplayManager {
                                               height: Double(request.pixelHeight) * millimetersPerPixel)
         descriptor.vendorID = Self.vendorID
         descriptor.productID = 0x0001
-        descriptor.serialNum = 0x0001
+        descriptor.serialNum = Self.nextSerial
+        Self.nextSerial &+= 1
         guard let display = CGVirtualDisplay(descriptor: descriptor) else { return nil }
         let settings = CGVirtualDisplaySettings()
         settings.hiDPI = scale > 1 ? 1 : 0

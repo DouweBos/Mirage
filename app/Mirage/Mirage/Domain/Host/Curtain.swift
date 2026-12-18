@@ -9,13 +9,17 @@ import CoreGraphics
 
 final class Curtain {
     private var refresh: Task<Void, Never>?
+    /// Sessions that asked for it; it stays drawn until the last one lets go.
+    private var owners: Set<UUID> = []
 
     var isDrawn: Bool { refresh != nil }
 
-    func draw(_ drawn: Bool) {
+    func draw(_ drawn: Bool, for owner: UUID) {
+        if drawn { owners.insert(owner) } else { owners.remove(owner) }
+        guard owners.isEmpty == isDrawn else { return }
         refresh?.cancel()
         refresh = nil
-        guard drawn else {
+        guard !owners.isEmpty else {
             CGDisplayRestoreColorSyncSettings()
             return
         }

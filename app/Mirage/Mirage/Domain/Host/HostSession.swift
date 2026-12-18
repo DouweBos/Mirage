@@ -35,6 +35,7 @@ final class HostSession {
     private var pointerTask: Task<Void, Never>?
     private var followTask: Task<Void, Never>?
     private let files = FileReceiver()
+    private let virtualDisplays = VirtualDisplayManager()
     private var displays: [DisplayInfo] = []
     /// Read on the network queue, where input is injected without waiting for the main actor.
     private let acceptsInput = LockedFlag()
@@ -221,7 +222,7 @@ final class HostSession {
     private func applySetting(_ message: WireMessage) {
         switch message {
         case let .setAudio(enabled): setAudio(enabled)
-        case let .setCurtain(drawn): services.curtain.draw(drawn)
+        case let .setCurtain(drawn): services.curtain.draw(drawn, for: id)
         default: break
         }
     }
@@ -237,14 +238,14 @@ final class HostSession {
     private func handleVirtualDisplay(_ message: WireMessage) {
         switch message {
         case let .requestVirtualDisplay(request):
-            if services.virtualDisplays.create(for: request, clientName: clientName) == nil {
+            if virtualDisplays.create(for: request, clientName: clientName) == nil {
                 send(.notice("Couldn't add a display at this device's resolution."))
             }
         case let .moveFocusedWindow(request): moveFocusedWindow(request)
         case let .followFocus(request): followFocus(request)
         default:
             followFocus(nil)
-            services.virtualDisplays.releaseAll()
+            virtualDisplays.releaseAll()
         }
     }
 
@@ -253,7 +254,7 @@ final class HostSession {
         followTask?.cancel()
         followTask = nil
         guard let request else { return }
-        let virtualDisplays = services.virtualDisplays
+        let virtualDisplays = virtualDisplays
         guard virtualDisplays.displayID ?? virtualDisplays.create(for: request, clientName: clientName) != nil else {
             send(.notice("Couldn't add a display at this device's resolution."))
             return
@@ -268,7 +269,6 @@ final class HostSession {
 
     /// The client's display is made if missing; a new one takes a moment to appear as a screen the window can go to.
     private func moveFocusedWindow(_ request: VirtualDisplayRequest) {
-        let virtualDisplays = services.virtualDisplays
         guard let display = virtualDisplays.displayID ?? virtualDisplays.create(for: request, clientName: clientName) else {
             send(.notice("Couldn't add a display at this device's resolution."))
             return
@@ -369,6 +369,8 @@ final class HostSession {
         streams = [:]
         audio?.stop()
         audio = nil
+        virtualDisplays.releaseAll()
+        services.curtain.draw(false, for: id)
         connection.finish()
         server?.sessionClosed(self)
     }

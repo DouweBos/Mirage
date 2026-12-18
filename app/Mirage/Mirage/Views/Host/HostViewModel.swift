@@ -1,7 +1,7 @@
 // Views/Host/HostViewModel.swift
 // Mirage
 //
-// Mirage Host's state: whether the Mac is findable, a pending pairing, the connected device and permissions.
+// Mirage Host's state: whether the Mac is findable, a pending pairing, the connected devices and permissions.
 
 import DeveloperToolsSupport
 import Foundation
@@ -14,7 +14,7 @@ final class HostViewModel {
     private(set) var advertising: AdvertisingState = .starting
     private(set) var displays: [DisplayInfo] = []
     private(set) var pairingRequest: PairingRequest?
-    private(set) var client: ConnectedClient?
+    private(set) var clients: [ConnectedClient] = []
     private(set) var trustedDevices: [TrustedPeer] = []
     private(set) var permissions = HostPermissions(canCaptureScreen: true, canControlInput: true)
 
@@ -31,17 +31,22 @@ final class HostViewModel {
 
     var statusSymbol: String {
         if case .failed = advertising { return "display.trianglebadge.exclamationmark" }
-        return client == nil ? "display" : "display.and.arrow.down"
+        return clients.isEmpty ? "display" : "display.and.arrow.down"
     }
 
     /// The menu bar shows the app icon's glyph; a failure shows the warning symbol instead.
     var menuBarGlyph: ImageResource? {
         if case .failed = advertising { return nil }
-        return client == nil ? .menuBarWaiting : .menuBarConnected
+        return clients.isEmpty ? .menuBarWaiting : .menuBarConnected
     }
 
     var statusText: String {
-        if let client { return "\(client.name) is connected" }
+        switch clients.count {
+        case 0: break
+        case 1: return "\(clients[0].name) is connected"
+        case 2: return "\(clients[0].name) and \(clients[1].name) are connected"
+        default: return "\(clients.count) devices are connected"
+        }
         switch advertising {
         case .starting: return "Starting…"
         case let .advertising(name): return "Waiting for an iPhone or iPad · visible as \(name)"
@@ -64,8 +69,9 @@ final class HostViewModel {
         server.cancelPairing()
     }
 
-    func disconnectClient() {
-        server.disconnectClient()
+    /// Ends one device's session, or all of them when nil.
+    func disconnectClient(_ id: String? = nil) {
+        server.disconnectClient(id: id)
     }
 
     func forgetDevice(_ id: String) {
@@ -106,7 +112,7 @@ final class HostViewModel {
             switch event {
             case let .advertising(state): advertising = state
             case let .pairing(request): pairingRequest = request
-            case let .client(client): self.client = client
+            case let .clients(clients): self.clients = clients
             case let .trustedDevices(devices): trustedDevices = devices.sorted { $0.pairedAt > $1.pairedAt }
             }
         }

@@ -47,7 +47,8 @@ final class MockHostServer: HostServerProtocol {
         .trustedDevices(MockData.trustedDevices), .pairing(MockData.pairingRequest)
     ]
     private(set) var cancelledPairings = 0
-    private(set) var disconnects = 0
+    /// Each disconnect asked for, nil meaning every device.
+    private(set) var disconnects: [String?] = []
     private(set) var forgotten: [String] = []
 
     func run() -> AsyncStream<HostServerEvent> {
@@ -58,7 +59,7 @@ final class MockHostServer: HostServerProtocol {
     }
 
     func cancelPairing() { cancelledPairings += 1 }
-    func disconnectClient() { disconnects += 1 }
+    func disconnectClient(id: String?) { disconnects.append(id) }
     func forgetDevice(id: String) { forgotten.append(id) }
 }
 

@@ -19,10 +19,12 @@ struct HostMenuView: View {
             if let request = host.pairingRequest {
                 PairingCodeCard(request: request, cancel: host.cancelPairing)
                     .transition(.scale(scale: 0.95).combined(with: .opacity))
-            } else if let client = host.client {
-                ConnectedClientCard(client: client, disconnect: host.disconnectClient)
+            }
+            ForEach(host.clients, id: \.id) { client in
+                ConnectedClientCard(client: client) { host.disconnectClient(client.id) }
                     .transition(.scale(scale: 0.95).combined(with: .opacity))
-            } else {
+            }
+            if host.pairingRequest == nil, host.clients.isEmpty {
                 pairingHint
             }
             displaysCard
@@ -33,7 +35,7 @@ struct HostMenuView: View {
         // Still: the menu stays open next to a running stream and shouldn't cost it frames.
         .background(GlowBackdrop(isAnimated: false))
         .animation(.smooth(duration: 0.35), value: host.pairingRequest?.code)
-        .animation(.smooth(duration: 0.35), value: host.client?.id)
+        .animation(.smooth(duration: 0.35), value: host.clients.map(\.id))
         .onAppear(perform: host.refreshPermissions)
     }
 
@@ -60,7 +62,7 @@ struct HostMenuView: View {
 
     private var statusColor: Color {
         if case .failed = host.advertising { return Theme.danger }
-        return host.client == nil ? Theme.accent : Theme.success
+        return host.clients.isEmpty ? Theme.accent : Theme.success
     }
 
     private var pairingHint: some View {

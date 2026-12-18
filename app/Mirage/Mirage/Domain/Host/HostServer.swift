@@ -1,7 +1,7 @@
 // Domain/Host/HostServer.swift
 // Mirage
 //
-// Mirage Host's network side: advertises the Mac, admits connections, gates pairing and keeps one session active.
+// Mirage Host's network side: advertises the Mac, admits connections, gates pairing and runs a session per device.
 
 #if os(macOS)
 import AppKit
@@ -16,12 +16,13 @@ final class HostServer: HostServerProtocol {
     private var throttle = PairingThrottle()
     private var listener: NWListener?
     private var pending: [UUID: HostSession] = [:]
-    private var active: HostSession?
+    private var active: [HostSession] = []
     private var pairingSession: HostSession?
     private var displays: [DisplayInfo] = []
     private var continuation: AsyncStream<HostServerEvent>.Continuation?
     private var observers: [NSObjectProtocol] = []
     private var restartTask: Task<Void, Never>?
+    private static let maximumSessions = 4
 
     init(services: HostServices) {
         self.services = services
@@ -42,13 +43,17 @@ final class HostServer: HostServerProtocol {
         pairingSession?.close(notice: "Pairing was cancelled on the Mac.")
     }
 
-    func disconnectClient() {
-        active?.close(notice: "Disconnected from the Mac.")
+    func disconnectClient(id: String?) {
+        for session in active where id == nil || session.clientFingerprint == id {
+            session.close(notice: "Disconnected from the Mac.")
+        }
     }
 
     func forgetDevice(id: String) {
         trust.remove(fingerprint: id)
-        if active?.clientFingerprint == id { active?.close(notice: "This device was removed on the Mac. Pair it again.") }
+        for session in active where session.clientFingerprint == id {
+            session.close(notice: "This device was removed on the Mac. Pair it again.")
+        }
         continuation?.yield(.trustedDevices(trust.peers))
     }
 
@@ -103,7 +108,7 @@ final class HostServer: HostServerProtocol {
         let center = NSWorkspace.shared.notificationCenter
         observers.append(center.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
-                self?.active?.close(notice: "The Mac went to sleep.")
+                self?.active.forEach { $0.close(notice: "The Mac went to sleep.") }
                 self?.listener?.cancel()
             }
         })
@@ -156,35 +161,34 @@ final class HostServer: HostServerProtocol {
         }
     }
 
-    /// A trusted device said hello: it becomes the one session, replacing any other.
+    /// A trusted device said hello. A device reconnecting replaces its own old session; past four, the oldest makes room.
     func activate(_ session: HostSession) {
         pending[session.id] = nil
-        if let previous = active, previous !== session {
-            previous.close(notice: "\(session.clientName) connected to this Mac.")
+        active.filter { $0 !== session && $0.clientFingerprint == session.clientFingerprint }.forEach { $0.close(notice: nil) }
+        if active.count >= Self.maximumSessions, let oldest = active.first {
+            oldest.close(notice: "\(session.clientName) connected to this Mac.")
         }
-        active = session
+        active.append(session)
         services.power.preventDisplaySleep(true)
         session.displaysChanged(displays)
         publishClient()
     }
 
     func sessionChanged(_ session: HostSession) {
-        if session === active { publishClient() }
+        if active.contains(where: { $0 === session }) { publishClient() }
     }
 
     func sessionClosed(_ session: HostSession) {
         pending[session.id] = nil
         pairingFinished(session, peer: nil)
-        guard session === active else { return }
-        active = nil
-        services.power.preventDisplaySleep(false)
-        services.curtain.draw(false)
-        services.virtualDisplays.releaseAll()
+        guard active.contains(where: { $0 === session }) else { return }
+        active.removeAll { $0 === session }
+        if active.isEmpty { services.power.preventDisplaySleep(false) }
         publishClient()
     }
 
     private func publishClient() {
-        continuation?.yield(.client(active.map {
+        continuation?.yield(.clients(active.map {
             ConnectedClient(id: $0.clientFingerprint, name: $0.clientName, streamCount: $0.streamCount)
         }))
     }
@@ -196,13 +200,13 @@ final class HostServer: HostServerProtocol {
     private func followDisplays() async {
         for await displays in services.displays.displayUpdates() {
             self.displays = displays
-            active?.displaysChanged(displays)
+            active.forEach { $0.displaysChanged(displays) }
         }
     }
 
     private func followClipboard() async {
         for await item in services.clipboard.changes() {
-            active?.send(.clipboard(item))
+            active.forEach { $0.send(.clipboard(item)) }
         }
     }
 }

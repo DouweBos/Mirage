@@ -37,7 +37,8 @@ struct ConnectedClient: Equatable {
 enum HostServerEvent: Equatable {
     case advertising(AdvertisingState)
     case pairing(PairingRequest?)
-    case client(ConnectedClient?)
+    /// Every device with a session, oldest first.
+    case clients([ConnectedClient])
     case trustedDevices([TrustedPeer])
 }
 
@@ -45,7 +46,8 @@ enum HostServerEvent: Equatable {
 protocol HostServerProtocol: AnyObject {
     func run() -> AsyncStream<HostServerEvent>
     func cancelPairing()
-    func disconnectClient()
+    /// Ends one device's session, or every session when nil.
+    func disconnectClient(id: String?)
     func forgetDevice(id: String)
 }
 
