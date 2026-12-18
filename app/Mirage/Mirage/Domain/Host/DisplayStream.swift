@@ -26,7 +26,7 @@ final class DisplayStream {
         settings = StreamSettings(codec: codec == .hevc ? .hevc : .h264, framesPerSecond: framesPerSecond)
         policy = BitratePolicy(targetFramesPerSecond: framesPerSecond)
         source = usesTestPattern ? TestPatternSource() : ScreenCaptureSource(displayID: display.id)
-        pipeline = StreamPipeline(channel: request.channel, codec: codec, connection: connection)
+        pipeline = StreamPipeline(channel: request.channel, codec: codec, connection: connection, refinesStills: !request.isThumbnail)
         settings.bitrate = initialBitrate
     }
 
@@ -122,11 +122,35 @@ nonisolated final class StreamPipeline: @unchecked Sendable {
     private var lastFrame: (CVPixelBuffer, CMTime)?
     private var framesSeen = 0
     private var framesDropped = 0
+    private let refinesStills: Bool
+    private let stillTimer = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "dev.houwert.mirage.still", qos: .utility))
+    private var isRefined = true
 
-    init(channel: UInt8, codec: VideoPacket.Codec, connection: FramedConnection) {
+    init(channel: UInt8, codec: VideoPacket.Codec, connection: FramedConnection, refinesStills: Bool) {
         self.channel = channel
         self.codec = codec
         self.connection = connection
+        self.refinesStills = refinesStills
+        stillTimer.setEventHandler { [weak self] in self?.refineStill() }
+        stillTimer.schedule(deadline: .distantFuture)
+        stillTimer.resume()
+    }
+
+    deinit {
+        stillTimer.cancel()
+    }
+
+    /// Quiet for this long counts as still: past a caret blink's gap or a pause between keystrokes.
+    private static let stillAfter: DispatchTimeInterval = .milliseconds(300)
+
+    private func refineStill() {
+        lock.lock()
+        guard !isRefined, let encoder, let (buffer, time) = lastFrame else { lock.unlock(); return }
+        isRefined = true
+        let stillTime = CMTimeAdd(time, CMTime(value: 1, timescale: 1000))
+        lastFrame = (buffer, stillTime)
+        lock.unlock()
+        encoder.refine(buffer, time: stillTime)
     }
 
     /// A new size needs a new encoder; the first frame after it is a keyframe.
@@ -181,6 +205,8 @@ nonisolated final class StreamPipeline: @unchecked Sendable {
         let forceKeyframe = wantsKeyframe
         wantsKeyframe = false
         lastFrame = (pixelBuffer, time)
+        isRefined = !refinesStills
+        if refinesStills { stillTimer.schedule(deadline: .now() + Self.stillAfter) }
         lock.unlock()
         encoder.encode(pixelBuffer, time: time, forceKeyframe: forceKeyframe)
     }
@@ -193,8 +219,13 @@ nonisolated final class StreamPipeline: @unchecked Sendable {
             lock.unlock()
             return
         }
+        let keyTime = CMTimeAdd(time, CMTime(value: 1, timescale: 1000))
+        lastFrame = (buffer, keyTime)
+        // A keyframe at the motion rate is soft again; sharpen it once more.
+        isRefined = !refinesStills
+        if refinesStills { stillTimer.schedule(deadline: .now() + Self.stillAfter) }
         lock.unlock()
-        encoder.encode(buffer, time: CMTimeAdd(time, CMTime(value: 1, timescale: 1000)), forceKeyframe: true)
+        encoder.encode(buffer, time: keyTime, forceKeyframe: true)
     }
 
     func takeDropRate() -> Double {

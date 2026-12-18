@@ -21,6 +21,8 @@ nonisolated final class VideoEncoder: @unchecked Sendable {
     let height: Int
     private let session: VTCompressionSession
     private let output: (Output) -> Void
+    private let lock = NSLock()
+    private var rate = (framesPerSecond: 60, bitrate: 0)
 
     init(codec: VideoPacket.Codec, width: Int, height: Int, framesPerSecond: Int, bitrate: Int,
          output: @escaping (Output) -> Void) throws {
@@ -81,11 +83,28 @@ nonisolated final class VideoEncoder: @unchecked Sendable {
     }
 
     func update(framesPerSecond: Int, bitrate: Int) {
+        lock.withLock { rate = (framesPerSecond, bitrate) }
+        applyRate(bitrate: bitrate, burst: 0.25 * 1.5)
         VTSessionSetProperty(session, key: kVTCompressionPropertyKey_ExpectedFrameRate, value: framesPerSecond as CFNumber)
+    }
+
+    private func applyRate(bitrate: Int, burst: Double) {
         VTSessionSetProperty(session, key: kVTCompressionPropertyKey_AverageBitRate, value: bitrate as CFNumber)
         // Caps bursts (a keyframe after a static screen) at a quarter second of the average.
-        let limits = [Double(bitrate) / 8 * 0.25 * 1.5, 0.25] as CFArray
+        let limits = [Double(bitrate) / 8 * burst, 0.25] as CFArray
         VTSessionSetProperty(session, key: kVTCompressionPropertyKey_DataRateLimits, value: limits)
+    }
+
+    /// Re-encodes a still frame close to lossless, so text the rate control left soft sharpens once the screen stops.
+    /// The rate is lifted for this one frame only; lifting just the QP cap makes the encoder drop the next frames to repay it.
+    func refine(_ pixelBuffer: CVPixelBuffer, time: CMTime) {
+        let rate = lock.withLock { rate }
+        VTSessionSetProperty(session, key: kVTCompressionPropertyKey_MaxAllowedFrameQP, value: (codec == .hevc ? 18 : 20) as CFNumber)
+        applyRate(bitrate: rate.bitrate * 20, burst: 5)
+        encode(pixelBuffer, time: time, forceKeyframe: false)
+        VTCompressionSessionCompleteFrames(session, untilPresentationTimeStamp: time)
+        VTSessionSetProperty(session, key: kVTCompressionPropertyKey_MaxAllowedFrameQP, value: 51 as CFNumber)
+        applyRate(bitrate: rate.bitrate, burst: 0.25 * 1.5)
     }
 
     func encode(_ pixelBuffer: CVPixelBuffer, time: CMTime, forceKeyframe: Bool) {
