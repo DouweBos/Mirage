@@ -1,0 +1,647 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		B7E206062F90000000C0FFEE /* MirageKit in Frameworks */ = {isa = PBXBuildFile; productRef = B7E206052F90000000C0FFEE /* MirageKit */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		B7E2059D2F6D84D200DE8FDD /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B7E205852F6D84D200DE8FDD /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B7E2058C2F6D84D200DE8FDD;
+			remoteInfo = Mirage;
+		};
+		B7E205A72F6D84D200DE8FDD /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B7E205852F6D84D200DE8FDD /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B7E2058C2F6D84D200DE8FDD;
+			remoteInfo = Mirage;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		B7E2058D2F6D84D200DE8FDD /* Mirage.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Mirage.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B7E2059C2F6D84D200DE8FDD /* MirageTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MirageTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		B7E205A62F6D84D200DE8FDD /* MirageUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MirageUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		B7E206072F90000000C0FFEE /* Mirage.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Mirage.xcconfig; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		B7E205C02F6D84D200DE8FDD /* Exceptions for "Mirage" folder in "Mirage" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = B7E2058C2F6D84D200DE8FDD /* Mirage */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		B7E2058F2F6D84D200DE8FDD /* Mirage */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				B7E205C02F6D84D200DE8FDD /* Exceptions for "Mirage" folder in "Mirage" target */,
+			);
+			path = Mirage;
+			sourceTree = "<group>";
+		};
+		B7E2059F2F6D84D200DE8FDD /* MirageTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = MirageTests;
+			sourceTree = "<group>";
+		};
+		B7E205A92F6D84D200DE8FDD /* MirageUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = MirageUITests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		B7E2058A2F6D84D200DE8FDD /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B7E206062F90000000C0FFEE /* MirageKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B7E205992F6D84D200DE8FDD /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B7E205A32F6D84D200DE8FDD /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		B7E205842F6D84D200DE8FDD = {
+			isa = PBXGroup;
+			children = (
+				B7E206082F90000000C0FFEE /* Config */,
+				B7E2058F2F6D84D200DE8FDD /* Mirage */,
+				B7E2059F2F6D84D200DE8FDD /* MirageTests */,
+				B7E205A92F6D84D200DE8FDD /* MirageUITests */,
+				B7E2058E2F6D84D200DE8FDD /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		B7E206082F90000000C0FFEE /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				B7E206072F90000000C0FFEE /* Mirage.xcconfig */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+		B7E2058E2F6D84D200DE8FDD /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				B7E2058D2F6D84D200DE8FDD /* Mirage.app */,
+				B7E2059C2F6D84D200DE8FDD /* MirageTests.xctest */,
+				B7E205A62F6D84D200DE8FDD /* MirageUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		B7E2058C2F6D84D200DE8FDD /* Mirage */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B7E205B02F6D84D200DE8FDD /* Build configuration list for PBXNativeTarget "Mirage" */;
+			buildPhases = (
+				B7E205892F6D84D200DE8FDD /* Sources */,
+				B7E2058A2F6D84D200DE8FDD /* Frameworks */,
+				B7E2058B2F6D84D200DE8FDD /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				B7E2058F2F6D84D200DE8FDD /* Mirage */,
+			);
+			name = Mirage;
+			packageProductDependencies = (
+				B7E206052F90000000C0FFEE /* MirageKit */,
+			);
+			productName = Mirage;
+			productReference = B7E2058D2F6D84D200DE8FDD /* Mirage.app */;
+			productType = "com.apple.product-type.application";
+		};
+		B7E2059B2F6D84D200DE8FDD /* MirageTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B7E205B32F6D84D200DE8FDD /* Build configuration list for PBXNativeTarget "MirageTests" */;
+			buildPhases = (
+				B7E205982F6D84D200DE8FDD /* Sources */,
+				B7E205992F6D84D200DE8FDD /* Frameworks */,
+				B7E2059A2F6D84D200DE8FDD /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B7E2059E2F6D84D200DE8FDD /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				B7E2059F2F6D84D200DE8FDD /* MirageTests */,
+			);
+			name = MirageTests;
+			packageProductDependencies = (
+			);
+			productName = MirageTests;
+			productReference = B7E2059C2F6D84D200DE8FDD /* MirageTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		B7E205A52F6D84D200DE8FDD /* MirageUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B7E205B62F6D84D200DE8FDD /* Build configuration list for PBXNativeTarget "MirageUITests" */;
+			buildPhases = (
+				B7E205A22F6D84D200DE8FDD /* Sources */,
+				B7E205A32F6D84D200DE8FDD /* Frameworks */,
+				B7E205A42F6D84D200DE8FDD /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B7E205A82F6D84D200DE8FDD /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				B7E205A92F6D84D200DE8FDD /* MirageUITests */,
+			);
+			name = MirageUITests;
+			packageProductDependencies = (
+			);
+			productName = MirageUITests;
+			productReference = B7E205A62F6D84D200DE8FDD /* MirageUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		B7E205852F6D84D200DE8FDD /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2620;
+				LastUpgradeCheck = 2620;
+				TargetAttributes = {
+					B7E2058C2F6D84D200DE8FDD = {
+						CreatedOnToolsVersion = 26.2;
+					};
+					B7E2059B2F6D84D200DE8FDD = {
+						CreatedOnToolsVersion = 26.2;
+						TestTargetID = B7E2058C2F6D84D200DE8FDD;
+					};
+					B7E205A52F6D84D200DE8FDD = {
+						CreatedOnToolsVersion = 26.2;
+						TestTargetID = B7E2058C2F6D84D200DE8FDD;
+					};
+				};
+			};
+			buildConfigurationList = B7E205882F6D84D200DE8FDD /* Build configuration list for PBXProject "Mirage" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = B7E205842F6D84D200DE8FDD;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				B7E206042F90000000C0FFEE /* XCLocalSwiftPackageReference "../../Packages/MirageKit" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = B7E2058E2F6D84D200DE8FDD /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				B7E2058C2F6D84D200DE8FDD /* Mirage */,
+				B7E2059B2F6D84D200DE8FDD /* MirageTests */,
+				B7E205A52F6D84D200DE8FDD /* MirageUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		B7E2058B2F6D84D200DE8FDD /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B7E2059A2F6D84D200DE8FDD /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B7E205A42F6D84D200DE8FDD /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		B7E205892F6D84D200DE8FDD /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B7E205982F6D84D200DE8FDD /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B7E205A22F6D84D200DE8FDD /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		B7E2059E2F6D84D200DE8FDD /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B7E2058C2F6D84D200DE8FDD /* Mirage */;
+			targetProxy = B7E2059D2F6D84D200DE8FDD /* PBXContainerItemProxy */;
+		};
+		B7E205A82F6D84D200DE8FDD /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B7E2058C2F6D84D200DE8FDD /* Mirage */;
+			targetProxy = B7E205A72F6D84D200DE8FDD /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		B7E205AE2F6D84D200DE8FDD /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = B7E206072F90000000C0FFEE /* Mirage.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = 2;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		B7E205AF2F6D84D200DE8FDD /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = B7E206072F90000000C0FFEE /* Mirage.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = 2;
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
+		B7E205B12F6D84D200DE8FDD /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				"ENABLE_APP_SANDBOX[sdk=macosx*]" = NO;
+				"ENABLE_HARDENED_RUNTIME[sdk=macosx*]" = YES;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Mirage/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Mirage;
+				"INFOPLIST_KEY_CFBundleDisplayName[sdk=macosx*]" = "Mirage Host";
+				"INFOPLIST_KEY_LSUIElement[sdk=macosx*]" = YES;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphone*]" = YES;
+				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphone*]" = YES;
+				"INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad[sdk=iphone*]" = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				"LD_RUNPATH_SEARCH_PATHS[sdk=iphone*]" = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(MIRAGE_BUNDLE_ID_PREFIX)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		B7E205B22F6D84D200DE8FDD /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "Apple Distribution";
+				"CODE_SIGN_STYLE[sdk=iphoneos*]" = Manual;
+				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "match AppStore $(MIRAGE_BUNDLE_ID_PREFIX)";
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				"ENABLE_APP_SANDBOX[sdk=macosx*]" = NO;
+				"ENABLE_HARDENED_RUNTIME[sdk=macosx*]" = YES;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Mirage/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Mirage;
+				"INFOPLIST_KEY_CFBundleDisplayName[sdk=macosx*]" = "Mirage Host";
+				"INFOPLIST_KEY_LSUIElement[sdk=macosx*]" = YES;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphone*]" = YES;
+				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphone*]" = YES;
+				"INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad[sdk=iphone*]" = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				"LD_RUNPATH_SEARCH_PATHS[sdk=iphone*]" = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(MIRAGE_BUNDLE_ID_PREFIX)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		B7E205B42F6D84D200DE8FDD /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(MIRAGE_BUNDLE_ID_PREFIX)Tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Mirage.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Mirage";
+			};
+			name = Debug;
+		};
+		B7E205B52F6D84D200DE8FDD /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(MIRAGE_BUNDLE_ID_PREFIX)Tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Mirage.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Mirage";
+			};
+			name = Release;
+		};
+		B7E205B72F6D84D200DE8FDD /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(MIRAGE_BUNDLE_ID_PREFIX)UITests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TEST_TARGET_NAME = Mirage;
+			};
+			name = Debug;
+		};
+		B7E205B82F6D84D200DE8FDD /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(MIRAGE_BUNDLE_ID_PREFIX)UITests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TEST_TARGET_NAME = Mirage;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		B7E205882F6D84D200DE8FDD /* Build configuration list for PBXProject "Mirage" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B7E205AE2F6D84D200DE8FDD /* Debug */,
+				B7E205AF2F6D84D200DE8FDD /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B7E205B02F6D84D200DE8FDD /* Build configuration list for PBXNativeTarget "Mirage" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B7E205B12F6D84D200DE8FDD /* Debug */,
+				B7E205B22F6D84D200DE8FDD /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B7E205B32F6D84D200DE8FDD /* Build configuration list for PBXNativeTarget "MirageTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B7E205B42F6D84D200DE8FDD /* Debug */,
+				B7E205B52F6D84D200DE8FDD /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B7E205B62F6D84D200DE8FDD /* Build configuration list for PBXNativeTarget "MirageUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B7E205B72F6D84D200DE8FDD /* Debug */,
+				B7E205B82F6D84D200DE8FDD /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		B7E206042F90000000C0FFEE /* XCLocalSwiftPackageReference "../../Packages/MirageKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../../Packages/MirageKit;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		B7E206052F90000000C0FFEE /* MirageKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = MirageKit;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = B7E205852F6D84D200DE8FDD /* Project object */;
+}

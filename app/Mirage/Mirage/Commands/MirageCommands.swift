@@ -1,0 +1,31 @@
+// Commands/MirageCommands.swift
+// Mirage
+//
+// The client's menu items, shown in the iPad's keyboard shortcut overlay. They use Control-Option
+// so the Mac shortcuts the stream passes through (Cmd-Tab, Cmd-Space, Ctrl-arrows) stay free.
+
+import SwiftUI
+
+struct MirageCommands: Commands {
+    let client: ClientViewModel
+
+    var body: some Commands {
+        CommandMenu("Display") {
+            Button("Next Display") { Task { await client.handle(.nextDisplay) } }
+                .keyboardShortcut("]", modifiers: [.control, .option])
+                .disabled(!client.isConnected)
+            Button("Previous Display") { Task { await client.handle(.previousDisplay) } }
+                .keyboardShortcut("[", modifiers: [.control, .option])
+                .disabled(!client.isConnected)
+            Button(client.showsAllDisplays ? "Show One Display" : "Show All Displays") {
+                Task { await client.handle(.toggleAllDisplays) }
+            }
+            .keyboardShortcut("a", modifiers: [.control, .option])
+            .disabled(!client.isConnected)
+            Divider()
+            Button("Disconnect") { Task { await client.handle(.disconnect) } }
+                .keyboardShortcut("d", modifiers: [.control, .option])
+                .disabled(!client.isConnected)
+        }
+    }
+}

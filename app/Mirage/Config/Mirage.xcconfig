@@ -1,0 +1,16 @@
+// Build settings for every target, attached to the project's Debug and Release configurations.
+
+// The maintainer's Apple team. Building yourself? Set your own in
+// `Mirage.local.xcconfig` (below) instead of editing the project.
+DEVELOPMENT_TEAM = CKZT75PN5T
+
+// Every target's bundle id starts with this. Bundle ids belong to one team, so
+// a contributor signing with their own team sets their own prefix.
+MIRAGE_BUNDLE_ID_PREFIX = dev.houwert.mirage
+
+// Spelled through `SLASH` because xcconfig reads a literal `//` as a comment.
+SLASH = /
+
+// A gitignored `Mirage.local.xcconfig` beside this file wins: included last so
+// its values override the defaults above.
+#include? "Mirage.local.xcconfig"

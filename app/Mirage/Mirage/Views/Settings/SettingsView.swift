@@ -1,0 +1,39 @@
+// Views/Settings/SettingsView.swift
+// Mirage
+
+import SwiftUI
+
+struct SettingsView: View {
+    var body: some View {
+        Form {
+            SettingsSections()
+        }
+        .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
+        .background(Theme.background)
+        .navigationTitle("Settings")
+        #if os(macOS)
+        .frame(width: 420)
+        #endif
+    }
+}
+
+/// The settings themselves, shared by the Mac's Settings window and the iPad's settings sheet.
+struct SettingsSections: View {
+    @AppStorage(MiragePreferences.Key.appearance) private var appearance = AppAppearance.system.rawValue
+
+    var body: some View {
+        Section("Appearance") {
+            Picker("Appearance", selection: $appearance) {
+                ForEach(AppAppearance.allCases) { Text($0.title).tag($0.rawValue) }
+            }
+        }
+        #if os(macOS)
+        LoginItemSection()
+        #endif
+    }
+}
+
+#Preview {
+    SettingsView()
+}
