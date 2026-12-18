@@ -1,0 +1,58 @@
+// Streaming/BitratePolicy.swift
+// MirageKit
+//
+// Adapts the stream to Wi-Fi conditions: bitrate first, then resolution, and frame rate only last.
+
+import Foundation
+
+/// What the client measured over the last interval.
+public nonisolated struct NetworkSample: Hashable, Sendable {
+    public var roundTripMilliseconds: Double
+    /// Fraction of frames that arrived late or not at all, 0...1.
+    public var lossRate: Double
+
+    public init(roundTripMilliseconds: Double, lossRate: Double) {
+        self.roundTripMilliseconds = roundTripMilliseconds
+        self.lossRate = lossRate
+    }
+
+    var isCongested: Bool { lossRate > 0.02 || roundTripMilliseconds > 40 }
+    var isHealthy: Bool { lossRate < 0.005 && roundTripMilliseconds < 15 }
+}
+
+public nonisolated struct BitratePolicy: Sendable {
+    public var minimumBitrate = 4_000_000
+    public var maximumBitrate = 80_000_000
+    public var minimumScale = 0.5
+    /// The frame rate the display and client can show; 120 on ProMotion.
+    public var targetFramesPerSecond: Int
+
+    public init(targetFramesPerSecond: Int = 60) {
+        self.targetFramesPerSecond = targetFramesPerSecond
+    }
+
+    public func adjust(_ settings: StreamSettings, for sample: NetworkSample) -> StreamSettings {
+        var next = settings
+        if sample.isCongested {
+            if settings.bitrate > minimumBitrate {
+                next.bitrate = max(minimumBitrate, settings.bitrate * 7 / 10)
+            } else if settings.resolutionScale > minimumScale {
+                next.resolutionScale = max(minimumScale, settings.resolutionScale - 0.125)
+            } else if settings.framesPerSecond > 60 {
+                next.framesPerSecond = 60
+            } else {
+                next.framesPerSecond = max(30, settings.framesPerSecond / 2)
+            }
+        } else if sample.isHealthy {
+            // Recover in the reverse order: frame rate, then resolution, then bitrate.
+            if settings.framesPerSecond < targetFramesPerSecond {
+                next.framesPerSecond = min(targetFramesPerSecond, settings.framesPerSecond * 2)
+            } else if settings.resolutionScale < 1 {
+                next.resolutionScale = min(1, settings.resolutionScale + 0.125)
+            } else {
+                next.bitrate = min(maximumBitrate, settings.bitrate * 11 / 10)
+            }
+        }
+        return next
+    }
+}
