@@ -10,6 +10,11 @@ extension HostEndpoint {
         kind == .laptop ? "laptopcomputer" : "desktopcomputer"
     }
 
+    /// Ties this Mac's screen together across the list, connecting and the stream.
+    var screenHeroID: String { Self.screenHeroID(id) }
+
+    static func screenHeroID(_ id: String) -> String { "screen-\(id)" }
+
     var statusDescription: String {
         switch (isOnline, isPaired) {
         case (true, true): "Ready"

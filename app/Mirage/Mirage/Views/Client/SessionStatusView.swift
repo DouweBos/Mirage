@@ -25,6 +25,7 @@ struct SessionStatusView: View {
                 }
                 .padding(10)
                 .glass(in: RoundedRectangle(cornerRadius: 32, style: .continuous))
+                .hero(host.screenHeroID)
                 .frame(maxWidth: 520)
             VStack(spacing: Theme.Spacing.xs) {
                 Text(title).font(.heroTitle).foregroundStyle(Theme.textPrimary).multilineTextAlignment(.center)

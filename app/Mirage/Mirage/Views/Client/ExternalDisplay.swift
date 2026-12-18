@@ -10,7 +10,11 @@ import UIKit
 
 /// Owns the client so the external display's scene, which SwiftUI doesn't manage, can reach it.
 final class ClientAppDelegate: NSObject, UIApplicationDelegate {
-    let client = LaunchOptions.usesMockHost ? ClientViewModel.mock() : ClientViewModel.live()
+    let client: ClientViewModel = {
+        let client = LaunchOptions.usesMockHost ? ClientViewModel.mock() : ClientViewModel.live()
+        client.autoConnectDelay = .milliseconds(700)
+        return client
+    }()
     private(set) static weak var current: ClientAppDelegate?
 
     override init() {

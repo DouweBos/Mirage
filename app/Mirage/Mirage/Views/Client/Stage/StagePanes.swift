@@ -44,11 +44,26 @@ struct StagePanes: View {
                         if isSplit { PaneLabel(display: display, isFocused: isFocused).padding(Theme.Spacing.sm) }
                     }
                     .shadow(color: Theme.background.opacity(0.7), radius: 30, y: 10)
+                    .modifier(PrimaryHero(isPrimary: display.id == primary.id, hostID: client.connectedHost?.id))
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .animation(.easeOut(duration: 0.2), value: isFocused)
             .id(display.id)
             .transition(.opacity.combined(with: .scale(scale: 0.96)))
+    }
+}
+
+/// The main pane continues the Mac's screen from its card and the connecting screen.
+private struct PrimaryHero: ViewModifier {
+    let isPrimary: Bool
+    let hostID: String?
+
+    func body(content: Content) -> some View {
+        if isPrimary, let hostID {
+            content.hero(HostEndpoint.screenHeroID(hostID))
+        } else {
+            content
+        }
     }
 }
 

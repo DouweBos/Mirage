@@ -14,6 +14,7 @@ struct FeaturedHostCard: View {
         Button(action: connect) {
             VStack(spacing: 0) {
                 ScreenArt(host: host, image: snapshot, cornerRadius: 22)
+                    .hero(host.screenHeroID)
                 HStack(spacing: Theme.Spacing.md) {
                     HostBadge(host: host, size: 46)
                     VStack(alignment: .leading, spacing: 2) {
@@ -66,6 +67,7 @@ struct HostTile: View {
         Button(action: connect) {
             VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
                 ScreenArt(host: host, image: snapshot, cornerRadius: 16)
+                    .hero(host.screenHeroID)
                 VStack(alignment: .leading, spacing: 2) {
                     Label(host.name, systemImage: host.symbolName)
                         .font(.subheadline.weight(.semibold))

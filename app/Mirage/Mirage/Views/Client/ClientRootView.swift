@@ -9,6 +9,7 @@ import SwiftUI
 struct ClientRootView: View {
     @Environment(ClientViewModel.self) private var client
     @Environment(\.scenePhase) private var scenePhase
+    @Namespace private var hero
 
     var body: some View {
         ZStack {
@@ -25,7 +26,8 @@ struct ClientRootView: View {
                 status(host, title: "Reconnecting to \(host.name)", detail: "The connection dropped. Trying again…", action: "Stop")
             }
         }
-        .animation(.smooth(duration: 0.45), value: client.phase)
+        .environment(\.heroNamespace, hero)
+        .animation(.smooth(duration: 0.5), value: client.phase)
         .sensoryFeedback(.success, trigger: client.isConnected) { _, connected in connected }
         .sheet(isPresented: Binding(get: { pairingHost != nil }, set: { if !$0 { client.cancelPairing() } })) {
             if let pairingHost { PairingSheet(host: pairingHost) }

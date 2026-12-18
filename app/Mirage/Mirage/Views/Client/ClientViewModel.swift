@@ -55,6 +55,8 @@ final class ClientViewModel {
     @ObservationIgnored private var sessionTasks: [Task<Void, Never>] = []
     @ObservationIgnored private var suspendedHost: HostEndpoint?
     @ObservationIgnored private var didAutoConnect = false
+    /// Lets the host list draw before connecting by itself, so the Mac's card can zoom into the stream.
+    @ObservationIgnored var autoConnectDelay: Duration = .zero
 
     init(browser: any HostBrowserProtocol, connection: any HostConnectionProtocol, clipboard: any ClipboardProtocol,
          router: VideoRouter = VideoRouter(), snapshots: any SnapshotStoreProtocol = MockSnapshotStore(),
@@ -302,6 +304,7 @@ final class ClientViewModel {
     private func afterHostsChanged() async {
         if let action = pendingAction, !hosts.isEmpty {
             pendingAction = nil
+            try? await Task.sleep(for: autoConnectDelay)
             await handle(action)
             return
         }
@@ -309,6 +312,8 @@ final class ClientViewModel {
         guard !didAutoConnect, case .browsing = phase, let lastID = defaults.string(forKey: MiragePreferences.Key.lastHostID),
               let host = hosts.first(where: { $0.id == lastID && $0.isOnline && $0.isPaired }) else { return }
         didAutoConnect = true
+        try? await Task.sleep(for: autoConnectDelay)
+        guard case .browsing = phase else { return }
         await connect(to: host)
     }
 }
