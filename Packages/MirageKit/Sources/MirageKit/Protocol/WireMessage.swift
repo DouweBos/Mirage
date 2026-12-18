@@ -30,6 +30,8 @@ public nonisolated enum WireMessage: Codable, Hashable, Sendable {
     case streamEnded(channel: UInt8, reason: String?)
     /// Something the user should know, e.g. a permission the Mac still needs.
     case notice(String)
+    /// Where the Mac's pointer went, whoever moved it, so the client can follow it.
+    case pointer(PointerPosition)
 
     // Either way
     case clipboard(ClipboardItem)
