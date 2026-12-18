@@ -36,7 +36,8 @@ final class SystemDisplayProvider: DisplayProviderProtocol {
                 // Built-in panels report 0 Hz.
                 refreshRate: refreshRate > 0 ? refreshRate : 60,
                 isMain: CGDisplayIsMain(id) != 0,
-                isVirtual: VirtualDisplayManager.isVirtual(id)
+                isVirtual: VirtualDisplayManager.isVirtual(id),
+                frame: DisplayFrame(CGDisplayBounds(id))
             )
         }
     }
@@ -45,6 +46,12 @@ final class SystemDisplayProvider: DisplayProviderProtocol {
         NSScreen.screens.first {
             ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value == id
         }?.localizedName
+    }
+}
+extension DisplayFrame {
+    /// CoreGraphics' global display space already has its origin at the main display's top left, y down.
+    init(_ rect: CGRect) {
+        self.init(x: rect.origin.x, y: rect.origin.y, width: rect.width, height: rect.height)
     }
 }
 #endif

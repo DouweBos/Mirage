@@ -4,6 +4,7 @@
 // One connection from an iPhone or iPad: handshake, pairing if needed, then streams, input and clipboard.
 
 #if os(macOS)
+import CoreGraphics
 import Foundation
 import MirageKit
 
@@ -29,6 +30,8 @@ final class HostSession {
     private var streams: [UInt8: DisplayStream] = [:]
     private var audio: AudioCaptureSource?
     private var pingTask: Task<Void, Never>?
+    private var pointerTask: Task<Void, Never>?
+    private var displays: [DisplayInfo] = []
     /// Read on the network queue, where input is injected without waiting for the main actor.
     private let acceptsInput = LockedFlag()
 
@@ -80,6 +83,7 @@ final class HostSession {
 
     func displaysChanged(_ displays: [DisplayInfo]) {
         guard case .active = stage else { return }
+        self.displays = displays
         send(.displays(displays))
         // A stream whose display went away ends; the client picks another.
         for (channel, stream) in streams where !displays.contains(where: { $0.id == stream.displayID }) {
@@ -172,6 +176,7 @@ final class HostSession {
                                canControlInput: permissions.canControlInput)))
         server?.activate(self)
         startPinging()
+        startPointerReports()
         if !permissions.isComplete && !services.usesTestPattern {
             send(.notice("Mirage Host needs Screen Recording and Accessibility access. Open its menu on the Mac to allow them."))
         }
@@ -256,6 +261,21 @@ final class HostSession {
         }
     }
 
+    /// Tells the client where the pointer is whenever it moves, by the client's hand or the Mac's own mouse.
+    private func startPointerReports() {
+        pointerTask = Task { [weak self] in
+            var last: PointerPosition?
+            while !Task.isCancelled {
+                if let self, let location = CGEvent(source: nil)?.location,
+                   let position = DisplayArrangement.locate(x: location.x, y: location.y, in: displays), position != last {
+                    last = position
+                    send(.pointer(position))
+                }
+                try? await Task.sleep(for: .milliseconds(33))
+            }
+        }
+    }
+
     private func measured(roundTrip milliseconds: Double) {
         for stream in streams.values { stream.adapt(roundTripMilliseconds: milliseconds) }
     }
@@ -266,6 +286,7 @@ final class HostSession {
         acceptsInput.value = false
         services.input.releaseAll()
         pingTask?.cancel()
+        pointerTask?.cancel()
         streams.values.forEach { $0.stop() }
         streams = [:]
         audio?.stop()

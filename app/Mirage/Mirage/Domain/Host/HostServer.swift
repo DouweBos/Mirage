@@ -157,7 +157,7 @@ final class HostServer: HostServerProtocol {
         }
         active = session
         services.power.preventDisplaySleep(true)
-        session.send(.displays(displays))
+        session.displaysChanged(displays)
         publishClient()
     }
 
