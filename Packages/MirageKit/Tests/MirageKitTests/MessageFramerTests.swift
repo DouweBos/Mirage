@@ -7,7 +7,7 @@ import Testing
 
 struct MessageFramerTests {
     @Test func roundTripsAControlMessage() throws {
-        let message = WireMessage.hello(.init(deviceName: "iPad", trustToken: "t"))
+        let message = WireMessage.hello(ClientInfo(deviceName: "iPad", screenPixelWidth: 2732, screenPixelHeight: 2048, screenScale: 2, maxFramesPerSecond: 120))
         var framer = MessageFramer()
         let frames = try framer.append(MessageFramer.encode(try .control(message)))
         #expect(frames.count == 1)
@@ -16,7 +16,7 @@ struct MessageFramerTests {
 
     @Test func reassemblesFramesSplitAcrossChunks() throws {
         let video = Frame(kind: .video, payload: Data(repeating: 7, count: 1000))
-        let control = try Frame.control(.selectDisplay(id: 2))
+        let control = try Frame.control(.unsubscribe(channel: 2))
         let stream = MessageFramer.encode(video) + MessageFramer.encode(control)
         var framer = MessageFramer()
         var received: [Frame] = []

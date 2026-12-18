@@ -81,7 +81,7 @@ final class ClientViewModel {
         do {
             try await connection.pair(with: host, code: code)
             trustedHostIDs.insert(host.id)
-            hosts = hosts.map { $0.id == host.id ? HostEndpoint(id: $0.id, name: $0.name, isPaired: true, macAddress: $0.macAddress) : $0 }
+            hosts = hosts.map { var host2 = $0; if $0.id == host.id { host2.isPaired = true }; return host2 }
             var paired = host
             paired.isPaired = true
             await establish(paired)

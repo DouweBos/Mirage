@@ -1,39 +1,127 @@
 // Protocol/WireMessage.swift
 // MirageKit
 //
-// Control messages between host and client. Video and audio travel as their own frame kinds.
+// Control messages between host and client, sealed by the session's `SecureChannel`.
+// Video and audio travel as their own binary frame kinds.
 
 import Foundation
 
 public nonisolated enum WireMessage: Codable, Hashable, Sendable {
-    /// The first message each side sends.
-    case hello(Hello)
-    /// The client proves it saw the code the host shows; the host answers `paired` or `pairingRejected`.
-    case pairRequest(code: String, clientName: String)
-    case paired(token: String)
-    case pairingRejected
-    case displays([DisplayInfo])
-    case selectDisplay(id: UInt32)
-    /// Asks the host for a virtual display at the client's exact size.
-    case requestVirtualDisplay(pixelWidth: Int, pixelHeight: Int, refreshRate: Int)
-    case streamSettings(StreamSettings)
+    // Client to host
+    /// The client's user typed the code the host shows and it matched the client's own.
+    case pairConfirm
+    case hello(ClientInfo)
+    case subscribe(StreamRequest)
+    case unsubscribe(channel: UInt8)
+    case requestKeyframe(channel: UInt8)
     case input(InputEvent)
-    case clipboard(String)
+    case setAudio(enabled: Bool)
+    case requestVirtualDisplay(VirtualDisplayRequest)
+    case releaseVirtualDisplay
+
+    // Host to client
+    case welcome(HostInfo)
+    case displays([DisplayInfo])
+    case streamStarted(StreamDescription)
+    case streamEnded(channel: UInt8, reason: String?)
+    /// Something the user should know, e.g. a permission the Mac still needs.
+    case notice(String)
+
+    // Either way
+    case clipboard(ClipboardItem)
     /// Round-trip probe; the peer echoes `sentAt` back in `pong`.
     case ping(sentAt: Double)
     case pong(sentAt: Double)
     case goodbye
+}
 
-    public struct Hello: Codable, Hashable, Sendable {
-        public var protocolVersion: Int
-        public var deviceName: String
-        /// Set when the client was paired before, so it can skip the code.
-        public var trustToken: String?
+public nonisolated struct ClientInfo: Codable, Hashable, Sendable {
+    public var deviceName: String
+    public var screenPixelWidth: Int
+    public var screenPixelHeight: Int
+    public var screenScale: Double
+    /// 120 on ProMotion screens.
+    public var maxFramesPerSecond: Int
 
-        public init(protocolVersion: Int = MirageService.protocolVersion, deviceName: String, trustToken: String? = nil) {
-            self.protocolVersion = protocolVersion
-            self.deviceName = deviceName
-            self.trustToken = trustToken
-        }
+    public init(deviceName: String, screenPixelWidth: Int, screenPixelHeight: Int, screenScale: Double, maxFramesPerSecond: Int) {
+        self.deviceName = deviceName
+        self.screenPixelWidth = screenPixelWidth
+        self.screenPixelHeight = screenPixelHeight
+        self.screenScale = screenScale
+        self.maxFramesPerSecond = maxFramesPerSecond
     }
+}
+
+public nonisolated struct HostInfo: Codable, Hashable, Sendable {
+    public var hostName: String
+    /// For Wake-on-LAN once the Mac sleeps.
+    public var macAddresses: [String]
+    public var canCaptureScreen: Bool
+    public var canControlInput: Bool
+
+    public init(hostName: String, macAddresses: [String], canCaptureScreen: Bool, canControlInput: Bool) {
+        self.hostName = hostName
+        self.macAddresses = macAddresses
+        self.canCaptureScreen = canCaptureScreen
+        self.canControlInput = canControlInput
+    }
+}
+
+/// Asks the host to stream a display into a box of at most this many pixels.
+public nonisolated struct StreamRequest: Codable, Hashable, Sendable {
+    public var channel: UInt8
+    public var displayID: UInt32
+    public var maxPixelWidth: Int
+    public var maxPixelHeight: Int
+    public var maxFramesPerSecond: Int
+    /// Thumbnails in the all-displays view skip adaptation and stay small.
+    public var isThumbnail: Bool
+
+    public init(channel: UInt8, displayID: UInt32, maxPixelWidth: Int, maxPixelHeight: Int, maxFramesPerSecond: Int,
+                isThumbnail: Bool = false) {
+        self.channel = channel
+        self.displayID = displayID
+        self.maxPixelWidth = maxPixelWidth
+        self.maxPixelHeight = maxPixelHeight
+        self.maxFramesPerSecond = maxFramesPerSecond
+        self.isThumbnail = isThumbnail
+    }
+}
+
+public nonisolated struct StreamDescription: Codable, Hashable, Sendable {
+    public var channel: UInt8
+    public var displayID: UInt32
+    public var pixelWidth: Int
+    public var pixelHeight: Int
+    public var framesPerSecond: Int
+
+    public init(channel: UInt8, displayID: UInt32, pixelWidth: Int, pixelHeight: Int, framesPerSecond: Int) {
+        self.channel = channel
+        self.displayID = displayID
+        self.pixelWidth = pixelWidth
+        self.pixelHeight = pixelHeight
+        self.framesPerSecond = framesPerSecond
+    }
+}
+
+public nonisolated struct VirtualDisplayRequest: Codable, Hashable, Sendable {
+    public var pixelWidth: Int
+    public var pixelHeight: Int
+    public var scale: Double
+    public var refreshRate: Int
+
+    public init(pixelWidth: Int, pixelHeight: Int, scale: Double, refreshRate: Int) {
+        self.pixelWidth = pixelWidth
+        self.pixelHeight = pixelHeight
+        self.scale = scale
+        self.refreshRate = refreshRate
+    }
+}
+
+public nonisolated enum ClipboardItem: Codable, Hashable, Sendable {
+    case text(String)
+    case png(Data)
+
+    /// Larger images aren't worth stalling the stream for.
+    public static let maxImageBytes = 8 * 1024 * 1024
 }

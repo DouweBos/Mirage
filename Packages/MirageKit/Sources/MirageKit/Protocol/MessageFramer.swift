@@ -7,9 +7,14 @@ import Foundation
 
 public nonisolated struct Frame: Hashable, Sendable {
     public enum Kind: UInt8, Sendable {
+        /// Encrypted JSON `WireMessage`.
         case control = 0
+        /// Encrypted `VideoPacket`.
         case video = 1
+        /// Encrypted `AudioPacket`.
         case audio = 2
+        /// Plain `HandshakeMessage`, before keys exist.
+        case handshake = 3
     }
 
     public var kind: Kind
@@ -22,6 +27,10 @@ public nonisolated struct Frame: Hashable, Sendable {
 
     public static func control(_ message: WireMessage) throws -> Frame {
         Frame(kind: .control, payload: try JSONEncoder().encode(message))
+    }
+
+    public static func handshake(_ data: Data) -> Frame {
+        Frame(kind: .handshake, payload: data)
     }
 
     public func message() throws -> WireMessage {

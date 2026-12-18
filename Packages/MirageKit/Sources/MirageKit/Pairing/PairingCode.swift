@@ -15,6 +15,10 @@ public nonisolated struct PairingCode: Hashable, Sendable, CustomStringConvertib
         self.digits = digits
     }
 
+    public init(value: UInt32) {
+        digits = String(format: "%06d", Int(value % 1_000_000))
+    }
+
     public static func random<G: RandomNumberGenerator>(using generator: inout G) -> PairingCode {
         let value = Int.random(in: 0..<1_000_000, using: &generator)
         return PairingCode(String(format: "%06d", value))!
