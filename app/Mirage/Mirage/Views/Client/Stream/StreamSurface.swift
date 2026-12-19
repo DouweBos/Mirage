@@ -36,6 +36,17 @@ struct StreamSurface: View {
         // The stream view has no size of its own; in a scroll view it would collapse without this.
         .modifier(PictureShape(aspectRatio: fillsSpace ? nil : aspectRatio))
         .onChange(of: channel) { pictureSize = nil }
+        .task(id: channel) { await askForPicture() }
+    }
+
+    /// A still Mac sends nothing new; if the first frame went missing, ask again rather than wait for the screen to change.
+    private func askForPicture() async {
+        guard let channel else { return }
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(1500))
+            guard !Task.isCancelled, !hasPicture else { return }
+            client.requestKeyframe(on: channel)
+        }
     }
 
     private var aspectRatio: CGFloat {

@@ -36,6 +36,11 @@ extension ClientViewModel {
     }
 
     /// The channel a view shows for this display and role, once subscribed.
+    func requestKeyframe(on channel: UInt8) {
+        guard isConnected else { return }
+        connection.send(.requestKeyframe(channel: channel))
+    }
+
     func channel(for displayID: UInt32, role: StreamKey.Role) -> UInt8? {
         subscriptions[StreamKey(displayID: displayID, role: role)]
     }
