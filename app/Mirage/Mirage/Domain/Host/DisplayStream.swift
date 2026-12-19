@@ -16,6 +16,8 @@ final class DisplayStream {
     private var settings: StreamSettings
     private let policy: BitratePolicy
     private var samples: [Double] = []
+    /// The lowest round trip seen lately, creeping up slowly so a new route is learned.
+    private var baseline: Double?
     private var isStopped = false
 
     init(request: StreamRequest, display: DisplayInfo, codec: VideoPacket.Codec, connection: FramedConnection, usesTestPattern: Bool) {
@@ -82,8 +84,12 @@ final class DisplayStream {
         guard !request.isThumbnail, !isStopped else { return }
         samples.append(roundTripMilliseconds)
         guard samples.count >= 2 else { return }
-        let sample = NetworkSample(roundTripMilliseconds: samples.max() ?? 0, lossRate: pipeline.takeDropRate())
+        // The better of two pings: one slow answer is Wi-Fi jitter, two are a queue.
+        let roundTrip = samples.min() ?? 0
         samples = []
+        let floor = min(baseline.map { $0 + 0.5 } ?? roundTrip, roundTrip)
+        baseline = floor
+        let sample = NetworkSample(roundTripMilliseconds: roundTrip, lossRate: pipeline.takeDropRate(), baselineRoundTripMilliseconds: floor)
         let next = policy.adjust(settings, for: sample)
         guard next != settings else { return }
         let resized = next.resolutionScale != settings.resolutionScale || next.framesPerSecond != settings.framesPerSecond
@@ -125,13 +131,15 @@ nonisolated final class StreamPipeline: @unchecked Sendable {
     private let refinesStills: Bool
     private let stillTimer = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "dev.houwert.mirage.still", qos: .utility))
     private var isRefined = true
+    /// The latest frame was skipped for a full send queue and still has to go out.
+    private var isBehind = false
 
     init(channel: UInt8, codec: VideoPacket.Codec, connection: FramedConnection, refinesStills: Bool) {
         self.channel = channel
         self.codec = codec
         self.connection = connection
         self.refinesStills = refinesStills
-        stillTimer.setEventHandler { [weak self] in self?.refineStill() }
+        stillTimer.setEventHandler { [weak self] in self?.timerFired() }
         stillTimer.schedule(deadline: .distantFuture)
         stillTimer.resume()
     }
@@ -140,8 +148,32 @@ nonisolated final class StreamPipeline: @unchecked Sendable {
         stillTimer.cancel()
     }
 
-    /// Quiet for this long counts as still: past a caret blink's gap or a pause between keystrokes.
-    private static let stillAfter: DispatchTimeInterval = .milliseconds(300)
+    /// Quiet for this long counts as still. Shorter pauses happen mid-gesture, where a big sharp frame would hold up the next ones.
+    private static let stillAfter: DispatchTimeInterval = .seconds(1)
+    /// How soon a skipped frame is tried again.
+    private static let catchUpAfter: DispatchTimeInterval = .milliseconds(50)
+
+    private var maxBacklog: Int { max(256 * 1024, bitrate / 8 / 15) }
+
+    private func timerFired() {
+        lock.lock()
+        guard isBehind else { lock.unlock(); return refineStill() }
+        guard let encoder, let (buffer, time) = lastFrame else { lock.unlock(); return }
+        if connection.backlog > maxBacklog {
+            stillTimer.schedule(deadline: .now() + Self.catchUpAfter)
+            lock.unlock()
+            return
+        }
+        // A still screen sends nothing more, so the skipped frame is the picture the client would otherwise miss.
+        isBehind = false
+        let forceKeyframe = wantsKeyframe
+        wantsKeyframe = false
+        let catchUpTime = CMTimeAdd(time, CMTime(value: 1, timescale: 1000))
+        lastFrame = (buffer, catchUpTime)
+        if refinesStills { stillTimer.schedule(deadline: .now() + Self.stillAfter) }
+        lock.unlock()
+        encoder.encode(buffer, time: catchUpTime, forceKeyframe: forceKeyframe)
+    }
 
     private func refineStill() {
         lock.lock()
@@ -191,17 +223,21 @@ nonisolated final class StreamPipeline: @unchecked Sendable {
         guard let encoder else { lock.unlock(); return }
         framesSeen += 1
         // Skip frames before encoding, never after: dropping encoded frames would break the frames that reference them.
-        let maxBacklog = max(256 * 1024, bitrate / 8 / 15)
-        if connection.backlog > maxBacklog {
-            framesDropped += 1
-            lock.unlock()
-            return
-        }
         // Frames from a resized capture arrive briefly after reconfiguring; the encoder can't take them.
         guard CVPixelBufferGetWidth(pixelBuffer) == encoder.width, CVPixelBufferGetHeight(pixelBuffer) == encoder.height else {
             lock.unlock()
             return
         }
+        if connection.backlog > maxBacklog {
+            framesDropped += 1
+            lastFrame = (pixelBuffer, time)
+            isBehind = true
+            isRefined = !refinesStills
+            stillTimer.schedule(deadline: .now() + Self.catchUpAfter)
+            lock.unlock()
+            return
+        }
+        isBehind = false
         let forceKeyframe = wantsKeyframe
         wantsKeyframe = false
         lastFrame = (pixelBuffer, time)
@@ -221,6 +257,7 @@ nonisolated final class StreamPipeline: @unchecked Sendable {
         }
         let keyTime = CMTimeAdd(time, CMTime(value: 1, timescale: 1000))
         lastFrame = (buffer, keyTime)
+        isBehind = false
         // A keyframe at the motion rate is soft again; sharpen it once more.
         isRefined = !refinesStills
         if refinesStills { stillTimer.schedule(deadline: .now() + Self.stillAfter) }

@@ -99,7 +99,7 @@ nonisolated final class VideoEncoder: @unchecked Sendable {
     /// The rate is lifted for this one frame only; lifting just the QP cap makes the encoder drop the next frames to repay it.
     func refine(_ pixelBuffer: CVPixelBuffer, time: CMTime) {
         let rate = lock.withLock { rate }
-        VTSessionSetProperty(session, key: kVTCompressionPropertyKey_MaxAllowedFrameQP, value: (codec == .hevc ? 18 : 20) as CFNumber)
+        VTSessionSetProperty(session, key: kVTCompressionPropertyKey_MaxAllowedFrameQP, value: (codec == .hevc ? 20 : 22) as CFNumber)
         applyRate(bitrate: rate.bitrate * 20, burst: 5)
         encode(pixelBuffer, time: time, forceKeyframe: false)
         VTCompressionSessionCompleteFrames(session, untilPresentationTimeStamp: time)

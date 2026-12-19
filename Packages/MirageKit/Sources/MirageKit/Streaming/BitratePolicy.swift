@@ -10,14 +10,18 @@ public nonisolated struct NetworkSample: Hashable, Sendable {
     public var roundTripMilliseconds: Double
     /// Fraction of frames that arrived late or not at all, 0...1.
     public var lossRate: Double
+    /// The round trip of an idle link. Wi-Fi power saving keeps it high on some devices; only time above it is queueing.
+    public var baselineRoundTripMilliseconds: Double
 
-    public init(roundTripMilliseconds: Double, lossRate: Double) {
+    public init(roundTripMilliseconds: Double, lossRate: Double, baselineRoundTripMilliseconds: Double = 0) {
         self.roundTripMilliseconds = roundTripMilliseconds
         self.lossRate = lossRate
+        self.baselineRoundTripMilliseconds = baselineRoundTripMilliseconds
     }
 
-    var isCongested: Bool { lossRate > 0.02 || roundTripMilliseconds > 40 }
-    var isHealthy: Bool { lossRate < 0.005 && roundTripMilliseconds < 15 }
+    var queueingMilliseconds: Double { max(0, roundTripMilliseconds - baselineRoundTripMilliseconds) }
+    var isCongested: Bool { lossRate > 0.02 || queueingMilliseconds > 60 }
+    var isHealthy: Bool { lossRate < 0.005 && queueingMilliseconds < 15 }
 }
 
 public nonisolated struct BitratePolicy: Sendable {

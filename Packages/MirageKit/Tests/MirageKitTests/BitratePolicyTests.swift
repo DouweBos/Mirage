@@ -42,4 +42,19 @@ struct BitratePolicyTests {
         for _ in 0..<5 { settings = policy.adjust(settings, for: healthy) }
         #expect(settings.bitrate == policy.maximumBitrate)
     }
+
+    @Test func aSlowButSteadyLinkIsNotCongestion() {
+        let policy = BitratePolicy()
+        let settings = StreamSettings()
+        // An iPhone saving power answers in 70 ms even on an idle network.
+        let sample = NetworkSample(roundTripMilliseconds: 80, lossRate: 0, baselineRoundTripMilliseconds: 70)
+        #expect(policy.adjust(settings, for: sample).bitrate > settings.bitrate)
+    }
+
+    @Test func queueingAboveTheBaselineIsCongestion() {
+        let policy = BitratePolicy()
+        let settings = StreamSettings()
+        let sample = NetworkSample(roundTripMilliseconds: 150, lossRate: 0, baselineRoundTripMilliseconds: 70)
+        #expect(policy.adjust(settings, for: sample).bitrate < settings.bitrate)
+    }
 }
