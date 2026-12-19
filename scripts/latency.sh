@@ -19,7 +19,7 @@ while [[ $# -gt 0 ]]; do
     --save-baseline) save=1; shift ;;
     --strict) strict=1; shift ;;
     --no-build) action="test-without-building"; shift ;;
-    -h|--help) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,/^set /p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unknown option $1" >&2; exit 2 ;;
   esac
 done
