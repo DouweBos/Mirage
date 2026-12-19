@@ -1,7 +1,7 @@
 #!/bin/bash
 # Measures input-to-picture latency on this Mac with the real encoder, sealed connection and decoder, over shaped links.
 #
-#   scripts/latency.sh [--scenarios pointer,pause,scroll,typing] [--links local,wifi,weak-wifi] [--seconds 10]
+#   scripts/latency.sh [--scenarios pointer,pause,scroll,typing] [--links local,wifi,weak-wifi,congested] [--seconds 10]
 #                      [--codec hevc|h264] [--save-baseline] [--strict] [--no-build]
 #
 # Prints a table and compares it with benchmarks/latency-baseline.json; --strict fails on a p50 regression,

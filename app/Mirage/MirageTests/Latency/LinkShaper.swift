@@ -17,8 +17,19 @@ nonisolated struct LinkProfile: Codable, Equatable, Sendable {
     /// Every this many milliseconds the link pauses for `stallMilliseconds`.
     var stallEveryMilliseconds: Double?
     var stallMilliseconds: Double = 0
+    /// Every this many milliseconds bandwidth drops to `dropToMegabitsPerSecond` for `dropMilliseconds`.
+    var dropEveryMilliseconds: Double?
+    var dropMilliseconds: Double = 0
+    var dropToMegabitsPerSecond: Double = 0
 
     var isShaped: Bool { megabitsPerSecond != nil || oneWayMilliseconds > 0 || stallEveryMilliseconds != nil }
+
+    /// Bandwidth towards the client at a moment in seconds; nil is unlimited.
+    func megabitsPerSecond(at time: Double) -> Double? {
+        guard let every = dropEveryMilliseconds.map({ $0 / 1000 }) else { return megabitsPerSecond }
+        // The drop ends each period, so a run starts on a fair link.
+        return time.truncatingRemainder(dividingBy: every) >= every - dropMilliseconds / 1000 ? dropToMegabitsPerSecond : megabitsPerSecond
+    }
 
     static let local = LinkProfile(name: "local")
     /// A good 5 GHz link in the same room.
@@ -27,7 +38,11 @@ nonisolated struct LinkProfile: Codable, Equatable, Sendable {
     static let weakWifi = LinkProfile(name: "weak-wifi", megabitsPerSecond: 50, oneWayMilliseconds: 4, jitterMilliseconds: 3,
                                       stallEveryMilliseconds: 1000, stallMilliseconds: 40)
 
-    static let all = [local, wifi, weakWifi]
+    /// Walking into a dead spot: a fair link that collapses to a few megabits for seconds at a time.
+    static let congested = LinkProfile(name: "congested", megabitsPerSecond: 30, oneWayMilliseconds: 5, jitterMilliseconds: 2,
+                                       dropEveryMilliseconds: 8000, dropMilliseconds: 3000, dropToMegabitsPerSecond: 2)
+
+    static let all = [local, wifi, weakWifi, congested]
 
     static func named(_ name: String) -> LinkProfile? {
         all.first { $0.name == name }
@@ -98,6 +113,8 @@ nonisolated private final class Pipe: @unchecked Sendable {
     private let limitsBandwidth: Bool
     private let queue: DispatchQueue
     private var linkFreeAt = 0.0
+    /// Drops count from here, so every run sees them at the same moments.
+    private let origin = BenchClock.now()
     private var lastDelivery = 0.0
     private var queuedBytes = 0
     private var isReading = false
@@ -147,7 +164,7 @@ nonisolated private final class Pipe: @unchecked Sendable {
             let stall = profile.stallMilliseconds / 1000
             if phase < stall { start += stall - phase }
         }
-        let transmit = limitsBandwidth ? profile.megabitsPerSecond.map { Double(data.count * 8) / ($0 * 1_000_000) } ?? 0 : 0
+        let transmit = limitsBandwidth ? profile.megabitsPerSecond(at: start - origin).map { Double(data.count * 8) / ($0 * 1_000_000) } ?? 0 : 0
         linkFreeAt = start + transmit
         let jitter = profile.jitterMilliseconds / 1000 * Double(random.next() % 1000) / 1000
         let delivery = max(lastDelivery, linkFreeAt + profile.oneWayMilliseconds / 1000 + jitter)
