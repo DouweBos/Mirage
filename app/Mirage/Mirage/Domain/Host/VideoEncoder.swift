@@ -22,6 +22,7 @@ nonisolated final class VideoEncoder: @unchecked Sendable {
     private let session: VTCompressionSession
     private let output: (Output) -> Void
     private let lock = NSLock()
+    private let flushQueue = DispatchQueue(label: "dev.houwert.mirage.encoder.flush", qos: .userInteractive)
     private var rate = (framesPerSecond: 60, bitrate: 0)
 
     init(codec: VideoPacket.Codec, width: Int, height: Int, framesPerSecond: Int, bitrate: Int,
@@ -61,23 +62,14 @@ nonisolated final class VideoEncoder: @unchecked Sendable {
 
     private static func makeSession(codec: VideoPacket.Codec, width: Int, height: Int) throws -> VTCompressionSession {
         let type = codec == .hevc ? kCMVideoCodecType_HEVC : kCMVideoCodecType_H264
-        var lowLatency: [CFString: Any] = [
-            kVTVideoEncoderSpecification_EnableLowLatencyRateControl: true,
-            kVTVideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder: true
-        ]
+        // Not the low-latency rate control: for HEVC it holds ~7 frames of lookahead (57 ms at 120 fps) where the plain encoder
+        // takes ~10 ms, and for H.264 at iPad sizes it returns no frames at all. Measured with scripts/latency.sh.
+        let specification = [kVTVideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder: true] as CFDictionary
         var session: VTCompressionSession?
-        var status = VTCompressionSessionCreate(allocator: nil, width: Int32(width), height: Int32(height), codecType: type,
-                                                encoderSpecification: lowLatency as CFDictionary, imageBufferAttributes: nil,
+        let status = VTCompressionSessionCreate(allocator: nil, width: Int32(width), height: Int32(height), codecType: type,
+                                                encoderSpecification: specification, imageBufferAttributes: nil,
                                                 compressedDataAllocator: nil, outputCallback: nil, refcon: nil,
                                                 compressionSessionOut: &session)
-        if status != noErr {
-            // Not every encoder offers low-latency rate control; fall back to the plain hardware one.
-            lowLatency[kVTVideoEncoderSpecification_EnableLowLatencyRateControl] = nil
-            status = VTCompressionSessionCreate(allocator: nil, width: Int32(width), height: Int32(height), codecType: type,
-                                                encoderSpecification: lowLatency as CFDictionary, imageBufferAttributes: nil,
-                                                compressedDataAllocator: nil, outputCallback: nil, refcon: nil,
-                                                compressionSessionOut: &session)
-        }
         guard status == noErr, let session else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(status)) }
         return session
     }
@@ -114,6 +106,10 @@ nonisolated final class VideoEncoder: @unchecked Sendable {
             guard status == noErr, let sample, let self else { return }
             handle(sample)
         }
+        // H.264 holds a frame until the next one arrives, which on a mostly still screen can be a long wait; HEVC doesn't.
+        guard codec == .h264 else { return }
+        let session = session
+        flushQueue.async { VTCompressionSessionCompleteFrames(session, untilPresentationTimeStamp: time) }
     }
 
     private func handle(_ sample: CMSampleBuffer) {
