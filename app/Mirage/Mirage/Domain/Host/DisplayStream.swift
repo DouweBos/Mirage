@@ -137,7 +137,10 @@ nonisolated final class StreamPipeline: @unchecked Sendable {
     private var framesDropped = 0
     private let refinesStills: Bool
     private let stillTimer = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "dev.houwert.mirage.still", qos: .utility))
+    private let warmTimer = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "dev.houwert.mirage.warm", qos: .userInteractive))
     private var isRefined = true
+    /// When the screen last changed; repeats stop a while after it.
+    private var changedAt = DispatchTime.now()
     /// The latest frame was skipped for a full send queue and still has to go out.
     private var isBehind = false
     var onEncoded: (@Sendable (UInt64) -> Void)?
@@ -150,10 +153,37 @@ nonisolated final class StreamPipeline: @unchecked Sendable {
         stillTimer.setEventHandler { [weak self] in self?.timerFired() }
         stillTimer.schedule(deadline: .distantFuture)
         stillTimer.resume()
+        warmTimer.setEventHandler { [weak self] in self?.keepWarm() }
+        warmTimer.schedule(deadline: .distantFuture)
+        warmTimer.resume()
     }
 
     deinit {
         stillTimer.cancel()
+        warmTimer.cancel()
+    }
+
+    /// An idle encoder slows down: the first frame after a gap takes ~16 ms instead of ~9. Repeating the last frame this
+    /// often keeps it quick, for a few hundred bytes each: unchanged blocks are copied, so a sharpened still stays sharp.
+    private static let warmEvery: DispatchTimeInterval = .milliseconds(50)
+    /// Long enough to cover reading a line before reaching for the mouse; past it an idle screen costs nothing.
+    private static let warmFor: UInt64 = 5_000_000_000
+
+    private func keepWarm() {
+        lock.lock()
+        guard DispatchTime.now().uptimeNanoseconds - changedAt.uptimeNanoseconds < Self.warmFor else {
+            warmTimer.schedule(deadline: .distantFuture)
+            lock.unlock()
+            return
+        }
+        guard !isBehind, let encoder, let (buffer, time) = lastFrame, connection.backlog < maxBacklog / 4 else {
+            lock.unlock()
+            return
+        }
+        let warmTime = CMTimeAdd(time, CMTime(value: 1, timescale: 1000))
+        lastFrame = (buffer, warmTime)
+        lock.unlock()
+        encoder.encode(buffer, time: warmTime, forceKeyframe: false)
     }
 
     /// Quiet for this long counts as still. Shorter pauses happen mid-gesture, where a big sharp frame would hold up the next ones.
@@ -251,7 +281,11 @@ nonisolated final class StreamPipeline: @unchecked Sendable {
         wantsKeyframe = false
         lastFrame = (pixelBuffer, time)
         isRefined = !refinesStills
-        if refinesStills { stillTimer.schedule(deadline: .now() + Self.stillAfter) }
+        if refinesStills {
+            changedAt = .now()
+            stillTimer.schedule(deadline: .now() + Self.stillAfter)
+            warmTimer.schedule(deadline: .now() + Self.warmEvery, repeating: Self.warmEvery)
+        }
         lock.unlock()
         encoder.encode(pixelBuffer, time: time, forceKeyframe: forceKeyframe)
     }
