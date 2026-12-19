@@ -48,7 +48,10 @@ nonisolated final class LinkShaper: @unchecked Sendable {
 
     /// Returns the port the client should connect to.
     func start() async throws -> NWEndpoint.Port {
-        let parameters = NWParameters.tcp
+        // No Nagle on the relay's own sockets: real Wi-Fi doesn't hold small writes back, so neither may the relay.
+        let tcp = NWProtocolTCP.Options()
+        tcp.noDelay = true
+        let parameters = NWParameters(tls: nil, tcp: tcp)
         parameters.requiredInterfaceType = .loopback
         let listener = try NWListener(using: parameters, on: .any)
         self.listener = listener
@@ -101,6 +104,13 @@ nonisolated private final class Pipe: @unchecked Sendable {
     /// Chunks waiting for their delivery time, in order. One timer drains them: separate timers could fire out of order.
     private var pending: [(at: Double, data: Data)] = []
     private var isDrainScheduled = false
+    private lazy var drainTimer: DispatchSourceTimer = {
+        let timer = DispatchSource.makeTimerSource(flags: .strict, queue: queue)
+        timer.setEventHandler { [weak self] in self?.drain() }
+        timer.schedule(deadline: .distantFuture)
+        timer.resume()
+        return timer
+    }()
     private var random = SplitMix(seed: 7)
     /// Roughly a socket buffer plus an access point's queue: past this the sender has to wait.
     private let maximumQueue = 256 * 1024
@@ -147,24 +157,27 @@ nonisolated private final class Pipe: @unchecked Sendable {
         scheduleDrain()
     }
 
+    /// A strict timer with almost no leeway: a plain asyncAfter may fire late, adding delay the link doesn't have.
     private func scheduleDrain() {
         guard !isDrainScheduled, let next = pending.first else { return }
         isDrainScheduled = true
-        queue.asyncAfter(deadline: .now() + max(0, next.at - BenchClock.now())) { [self] in
-            isDrainScheduled = false
-            let now = BenchClock.now()
-            while let first = pending.first, first.at <= now {
-                pending.removeFirst()
-                let count = first.data.count
-                destination.send(content: first.data, completion: .contentProcessed { [self] _ in
-                    queue.async {
-                        self.queuedBytes -= count
-                        self.read()
-                    }
-                })
-            }
-            scheduleDrain()
+        drainTimer.schedule(deadline: .now() + max(0, next.at - BenchClock.now()), leeway: .microseconds(50))
+    }
+
+    private func drain() {
+        isDrainScheduled = false
+        let now = BenchClock.now()
+        while let first = pending.first, first.at <= now {
+            pending.removeFirst()
+            let count = first.data.count
+            destination.send(content: first.data, completion: .contentProcessed { [self] _ in
+                queue.async {
+                    self.queuedBytes -= count
+                    self.read()
+                }
+            })
         }
+        scheduleDrain()
     }
 }
 #endif
