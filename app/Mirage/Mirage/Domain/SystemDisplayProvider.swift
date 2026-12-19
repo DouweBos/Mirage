@@ -10,13 +10,29 @@ import MirageKit
 final class SystemDisplayProvider: DisplayProviderProtocol {
     func displayUpdates() -> AsyncStream<[DisplayInfo]> {
         AsyncStream { continuation in
-            continuation.yield(Self.currentDisplays())
+            var last = Self.currentDisplays()
+            continuation.yield(last)
+            var settle: Task<Void, Never>?
             let observer = NotificationCenter.default.addObserver(
                 forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
             ) { _ in
-                continuation.yield(MainActor.assumeIsolated { Self.currentDisplays() })
+                MainActor.assumeIsolated {
+                    last = Self.currentDisplays()
+                    continuation.yield(last)
+                    // A new virtual display is moved into its remembered place after it appears, without another notice.
+                    settle?.cancel()
+                    settle = Task { @MainActor in
+                        try? await Task.sleep(for: .seconds(1))
+                        guard !Task.isCancelled else { return }
+                        let settled = Self.currentDisplays()
+                        if settled != last { last = settled; continuation.yield(settled) }
+                    }
+                }
             }
-            continuation.onTermination = { _ in NotificationCenter.default.removeObserver(observer) }
+            continuation.onTermination = { _ in
+                NotificationCenter.default.removeObserver(observer)
+                Task { @MainActor in settle?.cancel() }
+            }
         }
     }
 

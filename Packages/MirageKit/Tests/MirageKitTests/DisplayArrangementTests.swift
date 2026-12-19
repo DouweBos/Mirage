@@ -31,8 +31,20 @@ struct DisplayArrangementTests {
     @Test func stopsAtTheOuterEdge() {
         #expect(DisplayArrangement.crossing(from: laptop, edge: .left, at: 0.5, in: displays) == nil)
         #expect(DisplayArrangement.crossing(from: ultrawide, edge: .bottom, at: 0.5, in: displays) == nil)
-        // Below the laptop's bottom edge the ultrawide still continues to the right, but not across the left edge.
-        #expect(DisplayArrangement.crossing(from: ultrawide, edge: .left, at: 0.9, in: displays) == nil)
+    }
+
+    @Test func aMisalignedEdgeLandsOnTheNearestPartOfItsNeighbour() throws {
+        // Below the laptop's bottom edge: the pointer lands at the laptop's bottom rather than stopping.
+        let landing = try #require(DisplayArrangement.crossing(from: ultrawide, edge: .left, at: 0.9, in: displays))
+        #expect(landing.display == 1)
+        #expect(landing.x > 0.99)
+        #expect(landing.y > 0.99)
+    }
+
+    @Test func aDisplayOnlyTouchingACornerIsNotANeighbour() {
+        let diagonal = DisplayInfo(id: 3, name: "Diagonal", pixelWidth: 1000, pixelHeight: 1000,
+                                   frame: DisplayFrame(x: -1000, y: 982, width: 1000, height: 1000))
+        #expect(DisplayArrangement.crossing(from: laptop, edge: .left, at: 0.99, in: displays + [diagonal]) == nil)
     }
 
     @Test func oldHostsWithoutFramesNeverCross() {
