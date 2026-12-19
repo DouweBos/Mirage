@@ -88,10 +88,12 @@ extension StreamView: UIGestureRecognizerDelegate, UIPointerInteractionDelegate 
     /// Clicks and drags from a trackpad or mouse arrive as indirect-pointer touches, with the button that's down.
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         let isFinger = touches.contains { $0.type == .direct }
-        // A finger in trackpad mode doesn't pull the pointer's pane over to where it landed.
+        // A finger in trackpad mode doesn't pull the pointer's pane over to where it landed, and nor does a click: the
+        // locked iPad pointer rests over whichever pane it was locked on, while the click belongs to the Mac pointer's.
+        let activated = isFinger ? self : mouseOwner
         if isInteractive, !isFinger || fingerOwner === self {
-            if !isFirstResponder { becomeFirstResponder() }
-            onActivate()
+            if !activated.isFirstResponder { _ = activated.becomeFirstResponder() }
+            activated.onActivate()
         }
         guard isInteractive, let touch = touches.first(where: { $0.type == .indirectPointer }) else {
             return super.touchesBegan(touches, with: event)
