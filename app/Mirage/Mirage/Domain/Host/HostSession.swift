@@ -32,6 +32,7 @@ final class HostSession {
     private var streams: [UInt8: DisplayStream] = [:]
     private var audio: AudioCaptureSource?
     private var pingTask: Task<Void, Never>?
+    private let meter = LinkMeter()
     private var pointerTask: Task<Void, Never>?
     private var followTask: Task<Void, Never>?
     private let files = FileReceiver()
@@ -230,7 +231,7 @@ final class HostSession {
     private func handleTiming(_ message: WireMessage) {
         switch message {
         case let .ping(sentAt): send(.pong(sentAt: sentAt))
-        case let .pong(sentAt): measured(roundTrip: (Date().timeIntervalSinceReferenceDate - sentAt) * 1000)
+        case let .pong(sentAt): measured(meter.ponged(sentAt: sentAt))
         default: break
         }
     }
@@ -331,8 +332,9 @@ final class HostSession {
     private func startPinging() {
         pingTask = Task { [weak self] in
             while !Task.isCancelled {
-                self?.send(.ping(sentAt: Date().timeIntervalSinceReferenceDate))
-                try? await Task.sleep(for: .seconds(1))
+                self?.ping()
+                // Often enough to cut the bitrate within half a second of the link filling up; a ping is a few bytes.
+                try? await Task.sleep(for: .milliseconds(250))
             }
         }
     }
@@ -352,8 +354,14 @@ final class HostSession {
         }
     }
 
-    private func measured(roundTrip milliseconds: Double) {
-        for stream in streams.values { stream.adapt(roundTripMilliseconds: milliseconds) }
+    private func ping() {
+        let now = Date().timeIntervalSinceReferenceDate
+        meter.pinged(at: now, sentBytes: connection.sentBytes)
+        send(.ping(sentAt: now))
+    }
+
+    private func measured(_ sample: LinkMeter.Sample) {
+        for stream in streams.values { stream.adapt(sample) }
     }
 
     private func tearDown() {

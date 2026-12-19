@@ -152,8 +152,9 @@ nonisolated final class BenchScreen: FrameSource, @unchecked Sendable {
         func fill(_ rect: CGRect, value: UInt8) {
             let rect = (x: Int(rect.minX), y: Int(rect.minY), width: Int(rect.width), height: Int(rect.height))
             let left = max(0, rect.x), right = min(width, rect.x + rect.width)
-            guard left < right else { return }
-            for row in max(0, rect.y)..<min(height, rect.y + rect.height) {
+            let top = max(0, rect.y), bottom = min(height, rect.y + rect.height)
+            guard left < right, top < bottom else { return }
+            for row in top..<bottom {
                 memset(base + row * stride + left, Int32(value), right - left)
             }
         }

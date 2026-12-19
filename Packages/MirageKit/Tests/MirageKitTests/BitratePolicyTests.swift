@@ -22,6 +22,14 @@ struct BitratePolicyTests {
         #expect(scales.contains(1) && scales.contains(0.75))
     }
 
+    @Test func congestionCutsStraightUnderWhatTheLinkDelivers() {
+        let policy = BitratePolicy()
+        let settings = StreamSettings(bitrate: 40_000_000)
+        var sample = congested
+        sample.deliveredBitsPerSecond = 3_000_000
+        #expect(policy.adjust(settings, for: sample).bitrate == 2_400_000)
+    }
+
     @Test func recoversFrameRateFirst() {
         let policy = BitratePolicy(targetFramesPerSecond: 120)
         let degraded = StreamSettings(framesPerSecond: 60, resolutionScale: 0.5, bitrate: 4_000_000)

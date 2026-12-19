@@ -23,6 +23,7 @@ nonisolated final class FramedConnection: @unchecked Sendable {
     /// Sealed frames that arrived before `secure(with:)`: a peer may send them in the same packet as its last handshake.
     private var held: [Frame] = []
     private var pendingBytes = 0
+    private var sentTotal = 0
     private var isClosed = false
     private var isFinishing = false
     private var handler: ((Event) -> Void)?
@@ -63,6 +64,11 @@ nonisolated final class FramedConnection: @unchecked Sendable {
         case let .name(name, _): return name
         @unknown default: return nil
         }
+    }
+
+    /// Everything handed to the connection so far, for measuring what the link delivers.
+    var sentBytes: Int {
+        lock.withLock { sentTotal }
     }
 
     var isOpen: Bool {
@@ -131,6 +137,7 @@ nonisolated final class FramedConnection: @unchecked Sendable {
         }
         let data = MessageFramer.encode(outgoing)
         pendingBytes += data.count
+        sentTotal += data.count
         // Sending under the lock keeps sealed frames in nonce order.
         connection.send(content: data, completion: .contentProcessed { [weak self] error in
             guard let self else { return }

@@ -53,6 +53,7 @@ final class LatencyHarness {
     private var listener: NWListener?
     private var shaper: LinkShaper?
     private var host: FramedConnection?
+    private let meter = LinkMeter()
     private var client: FramedConnection?
     private var stream: DisplayStream?
     private var tasks: [Task<Void, Never>] = []
@@ -117,8 +118,11 @@ final class LatencyHarness {
                     log.received(Int(x))
                     screen.apply(change, input: Int(x))
                 case let .pong(sentAt):
-                    let roundTrip = (Date().timeIntervalSinceReferenceDate - sentAt) * 1000
-                    Task { @MainActor in self?.stream?.adapt(roundTripMilliseconds: roundTrip) }
+                    let now = Date().timeIntervalSinceReferenceDate
+                    Task { @MainActor in
+                        guard let self else { return }
+                        self.stream?.adapt(self.meter.ponged(sentAt: sentAt, now: now))
+                    }
                 default: break
                 }
             }
@@ -182,12 +186,16 @@ final class LatencyHarness {
         }
     }
 
-    /// Once a second, like the host's session, so the bitrate policy sees the round trip.
+    /// As often as the host's session, so the bitrate policy sees the round trip and what the link delivers.
     private func startPinging() {
         tasks.append(Task { [weak self] in
             while !Task.isCancelled {
-                self?.host?.send(.ping(sentAt: Date().timeIntervalSinceReferenceDate))
-                try? await Task.sleep(for: .seconds(1))
+                if let self, let host {
+                    let now = Date().timeIntervalSinceReferenceDate
+                    meter.pinged(at: now, sentBytes: host.sentBytes)
+                    host.send(.ping(sentAt: now))
+                }
+                try? await Task.sleep(for: .milliseconds(250))
             }
         })
     }

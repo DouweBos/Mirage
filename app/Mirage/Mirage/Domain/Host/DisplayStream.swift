@@ -18,6 +18,11 @@ final class DisplayStream {
     private var samples: [Double] = []
     /// The lowest round trip seen lately, creeping up slowly so a new route is learned.
     private var baseline: Double?
+    private var delivered: Double?
+    private var lastResize: ContinuousClock.Instant?
+    private var atFloorSince: ContinuousClock.Instant?
+    private static let resizeEvery: Duration = .seconds(3)
+    private static let resizeAfter: Duration = .seconds(5)
     private var isStopped = false
 
     /// `source` replaces the screen, for the latency benchmark's synthetic one.
@@ -86,20 +91,32 @@ final class DisplayStream {
         pipeline.onEncoded = handler
     }
 
-    /// Called once per ping; every second one feeds the bitrate policy.
-    func adapt(roundTripMilliseconds: Double) {
+    /// Called once per pong; every second one feeds the bitrate policy.
+    func adapt(_ measurement: LinkMeter.Sample) {
         guard !request.isThumbnail, !isStopped else { return }
-        samples.append(roundTripMilliseconds)
+        samples.append(measurement.roundTripMilliseconds)
+        if let delivered = measurement.deliveredBitsPerSecond { self.delivered = delivered }
         guard samples.count >= 2 else { return }
         // The better of two pings: one slow answer is Wi-Fi jitter, two are a queue.
         let roundTrip = samples.min() ?? 0
         samples = []
         let floor = min(baseline.map { $0 + 0.5 } ?? roundTrip, roundTrip)
         baseline = floor
-        let sample = NetworkSample(roundTripMilliseconds: roundTrip, lossRate: pipeline.takeDropRate(), baselineRoundTripMilliseconds: floor)
-        let next = policy.adjust(settings, for: sample)
-        guard next != settings else { return }
+        let share = pipeline.takeShare()
+        let sample = NetworkSample(roundTripMilliseconds: roundTrip, lossRate: pipeline.takeDropRate(), baselineRoundTripMilliseconds: floor,
+                                   deliveredBitsPerSecond: delivered.map { $0 * share })
+        var next = policy.adjust(settings, for: sample)
         let resized = next.resolutionScale != settings.resolutionScale || next.framesPerSecond != settings.framesPerSecond
+        if settings.bitrate > policy.minimumBitrate { atFloorSince = nil } else if atFloorSince == nil { atFloorSince = .now }
+        // The bitrate moves every sample. A resize restarts capture and sends a keyframe through the narrow link, which
+        // costs more than it saves through a short drop, so it waits for a link that stays bad, and for the last resize.
+        let isLasting = atFloorSince.map { ContinuousClock.now - $0 >= Self.resizeAfter } ?? false
+        let isRecent = lastResize.map { ContinuousClock.now - $0 < Self.resizeEvery } ?? false
+        if resized, isRecent || (next.resolutionScale < settings.resolutionScale || next.framesPerSecond < settings.framesPerSecond) && !isLasting {
+            next = settings
+        }
+        guard next != settings else { return }
+        if resized { lastResize = .now }
         settings = next
         let configuration = configuration
         let pipeline = pipeline
@@ -135,6 +152,8 @@ nonisolated final class StreamPipeline: @unchecked Sendable {
     private var lastFrame: (CVPixelBuffer, CMTime)?
     private var framesSeen = 0
     private var framesDropped = 0
+    private var ownSent = 0
+    private var sentMark = (own: 0, all: 0)
     private let refinesStills: Bool
     private let stillTimer = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "dev.houwert.mirage.still", qos: .utility))
     private let warmTimer = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "dev.houwert.mirage.warm", qos: .userInteractive))
@@ -191,7 +210,10 @@ nonisolated final class StreamPipeline: @unchecked Sendable {
     /// How soon a skipped frame is tried again.
     private static let catchUpAfter: DispatchTimeInterval = .milliseconds(50)
 
-    private var maxBacklog: Int { max(256 * 1024, bitrate / 8 / 15) }
+    /// About an eighth of a second of video: past it a frame waits behind the queue instead of joining it.
+    private var maxBacklog: Int { max(48 * 1024, bitrate / 8 / 8) }
+    /// Below this the link is the limit; a sharp still would hold up the next frames for longer than it's worth.
+    private static let refinesAbove = 8_000_000
 
     private func timerFired() {
         lock.lock()
@@ -215,7 +237,7 @@ nonisolated final class StreamPipeline: @unchecked Sendable {
 
     private func refineStill() {
         lock.lock()
-        guard !isRefined, let encoder, let (buffer, time) = lastFrame else { lock.unlock(); return }
+        guard !isRefined, bitrate >= Self.refinesAbove, let encoder, let (buffer, time) = lastFrame else { lock.unlock(); return }
         isRefined = true
         let stillTime = CMTimeAdd(time, CMTime(value: 1, timescale: 1000))
         lastFrame = (buffer, stillTime)
@@ -239,7 +261,9 @@ nonisolated final class StreamPipeline: @unchecked Sendable {
                                      timestamp: UInt64(max(0, output.timestamp.seconds) * 1_000_000), width: UInt16(width),
                                      height: UInt16(height), parameterSets: output.parameterSets, data: output.data)
             onEncoded?(packet.timestamp)
-            connection.send(Frame(kind: .video, payload: packet.encoded()))
+            let payload = packet.encoded()
+            lock.withLock { self.ownSent += payload.count }
+            connection.send(Frame(kind: .video, payload: payload))
         }
         lock.withLock {
             self.encoder = encoder
@@ -306,6 +330,16 @@ nonisolated final class StreamPipeline: @unchecked Sendable {
         if refinesStills { stillTimer.schedule(deadline: .now() + Self.stillAfter) }
         lock.unlock()
         encoder.encode(buffer, time: keyTime, forceKeyframe: true)
+    }
+
+    /// This stream's part of what the connection sent since last asked; other displays share the link.
+    func takeShare() -> Double {
+        lock.withLock {
+            let all = connection.sentBytes
+            defer { sentMark = (ownSent, all) }
+            let total = all - sentMark.all
+            return total > 0 ? min(1, Double(ownSent - sentMark.own) / Double(total)) : 1
+        }
     }
 
     func takeDropRate() -> Double {
