@@ -20,14 +20,16 @@ final class DisplayStream {
     private var baseline: Double?
     private var isStopped = false
 
-    init(request: StreamRequest, display: DisplayInfo, codec: VideoPacket.Codec, connection: FramedConnection, usesTestPattern: Bool) {
+    /// `source` replaces the screen, for the latency benchmark's synthetic one.
+    init(request: StreamRequest, display: DisplayInfo, codec: VideoPacket.Codec, connection: FramedConnection, usesTestPattern: Bool,
+         source: (any FrameSource)? = nil) {
         self.request = request
         self.display = display
         displayID = display.id
         let framesPerSecond = request.isThumbnail ? 15 : min(request.maxFramesPerSecond, max(display.refreshRate, 60), 120)
         settings = StreamSettings(codec: codec == .hevc ? .hevc : .h264, framesPerSecond: framesPerSecond)
         policy = BitratePolicy(targetFramesPerSecond: framesPerSecond)
-        source = usesTestPattern ? TestPatternSource() : ScreenCaptureSource(displayID: display.id)
+        self.source = source ?? (usesTestPattern ? TestPatternSource() : ScreenCaptureSource(displayID: display.id))
         pipeline = StreamPipeline(channel: request.channel, codec: codec, connection: connection, refinesStills: !request.isThumbnail)
         settings.bitrate = initialBitrate
     }
@@ -77,6 +79,11 @@ final class DisplayStream {
 
     func requestKeyframe() {
         pipeline.requestKeyframe()
+    }
+
+    /// Each encoded frame's timestamp as it leaves the encoder, for the latency benchmark.
+    func onEncoded(_ handler: @escaping @Sendable (UInt64) -> Void) {
+        pipeline.onEncoded = handler
     }
 
     /// Called once per ping; every second one feeds the bitrate policy.
@@ -133,6 +140,7 @@ nonisolated final class StreamPipeline: @unchecked Sendable {
     private var isRefined = true
     /// The latest frame was skipped for a full send queue and still has to go out.
     private var isBehind = false
+    var onEncoded: (@Sendable (UInt64) -> Void)?
 
     init(channel: UInt8, codec: VideoPacket.Codec, connection: FramedConnection, refinesStills: Bool) {
         self.channel = channel
@@ -200,6 +208,7 @@ nonisolated final class StreamPipeline: @unchecked Sendable {
             let packet = VideoPacket(channel: channel, codec: codec, isKeyframe: output.isKeyframe, sequence: nextSequence(),
                                      timestamp: UInt64(max(0, output.timestamp.seconds) * 1_000_000), width: UInt16(width),
                                      height: UInt16(height), parameterSets: output.parameterSets, data: output.data)
+            onEncoded?(packet.timestamp)
             connection.send(Frame(kind: .video, payload: packet.encoded()))
         }
         lock.withLock {

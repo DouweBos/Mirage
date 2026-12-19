@@ -60,6 +60,14 @@ Dev launch flags: `-MirageMockHost YES` runs on fixtures with no network (the ho
 
 End to end on this Mac: launch the host with `-MirageTestPattern YES -MirageDryRunInput YES -MiragePairingCode 123456`, then the client in a simulator you booted yourself with `-MirageAction connectFirstHost -MiragePairingCode 123456`. Build the simulator app signed (`CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM=`), not with `CODE_SIGNING_ALLOWED=NO`; unsigned builds have no Keychain.
 
+## Latency
+
+`scripts/latency.sh [--scenarios pointer,pause,scroll,typing] [--links local,wifi,weak-wifi] [--seconds 10] [--codec hevc|h264] [--save-baseline] [--strict]` measures input-to-picture latency on this Mac, no devices needed: a client sends input over the real sealed connection, the host draws it on a synthetic text-heavy screen (`MirageTests/Latency/BenchScreen.swift`) and streams it with the real `DisplayStream`, encoder and bitrate policy, through a relay that shapes the link like Wi-Fi, and the client decodes it with VideoToolbox. It prints p50/p95/p99 per scenario and link, split into uplink, capture wait, encode, send and decode, next to `benchmarks/latency-baseline.json`.
+
+- Optimize against the p50s; p95 moves a few ms between runs. `--strict` fails when a p50 gets more than 10% and 1.5 ms worse.
+- A change to the stream, encoder, framing or bitrate policy runs it before and after, and saves a new baseline with `--save-baseline` when it gets faster. Baselines only compare on the same Mac.
+- The numbers stop at the decoded frame; a device's display adds up to one refresh on top.
+
 ## Gallery (iOS)
 
 `scripts/gallery.sh [filter] [--device ipad|iphone|both|"<device type>"] [--theme dark|light] [--no-build] [--browse]` renders the client's stories (`app/Mirage/Mirage/Gallery/Stories/`) to PNGs, dark and light, on a simulator of its own per checkout (default iPad Pro 11-inch (M5)), and prints one path per line; `--browse` leaves the gallery up as a tappable list. Read the PNGs to review a design: compiling is not a design review.
