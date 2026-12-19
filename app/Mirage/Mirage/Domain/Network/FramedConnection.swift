@@ -47,6 +47,9 @@ nonisolated final class FramedConnection: @unchecked Sendable {
         tcp.connectionTimeout = 5
         let parameters = NWParameters(tls: nil, tcp: tcp)
         parameters.serviceClass = .interactiveVideo
+        // Lets the devices talk over a direct peer-to-peer link (as AirDrop does) when that's the better path,
+        // e.g. when they're on different access points.
+        parameters.includePeerToPeer = true
         return parameters
     }
 
@@ -55,10 +58,15 @@ nonisolated final class FramedConnection: @unchecked Sendable {
         guard case let .hostPort(host, _) = connection.currentPath?.remoteEndpoint else { return nil }
         switch host {
         case let .ipv4(address): return "\(address)"
-        case let .ipv6(address): return "\(address)".components(separatedBy: "%").first
+        // A link-local address only works with the interface it was reached on, so it keeps it.
+        case let .ipv6(address): return address.isLinkLocal ? "\(address)" : "\(address)".components(separatedBy: "%").first
         case let .name(name, _): return name
         @unknown default: return nil
         }
+    }
+
+    var isOpen: Bool {
+        lock.withLock { !isClosed }
     }
 
     /// Bytes handed to the connection that the network stack hasn't taken yet: the send backlog.

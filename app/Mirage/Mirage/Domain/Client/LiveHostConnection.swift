@@ -13,6 +13,7 @@ final class LiveHostConnection: HostConnectionProtocol {
     private let identity: DeviceIdentity
     private let trust = TrustStore(key: MiragePreferences.Key.pairedHosts)
     private var connection: FramedConnection?
+    private var race: ConnectionRace?
     private var handshake: HandshakeResult?
     private var inbox: [Result<Frame, Error>] = []
     private var waiter: CheckedContinuation<Frame, Error>?
@@ -37,19 +38,36 @@ final class LiveHostConnection: HostConnectionProtocol {
 
     func connect(to host: HostEndpoint) async throws -> ConnectStage {
         disconnect()
-        let endpoint: NWEndpoint
-        if let service = host.serviceName {
-            endpoint = .service(name: service, type: MirageService.bonjourType, domain: "local.", interface: nil)
-        } else if let address = host.lastAddress {
-            endpoint = .hostPort(host: NWEndpoint.Host(address), port: NWEndpoint.Port(rawValue: MirageService.port)!)
-        } else {
-            throw MirageError.hostUnreachable(name: host.name)
+        let service = host.serviceName.map { NWEndpoint.service(name: $0, type: MirageService.bonjourType, domain: "local.", interface: nil) }
+        let address = host.lastAddress.map {
+            NWEndpoint.hostPort(host: NWEndpoint.Host($0), port: NWEndpoint.Port(rawValue: MirageService.port)!)
         }
-        let framed = FramedConnection(endpoint: endpoint, label: "client")
-        connection = framed
+        let endpoints = [service, address].compactMap { $0 }
+        guard !endpoints.isEmpty else { throw MirageError.hostUnreachable(name: host.name) }
         (stream, continuation) = AsyncStream.makeStream(of: SessionEvent.self)
+        connectingKind = host.kind
+        do {
+            return try await connect(over: endpoints, host: host)
+        } catch MirageError.handshakeFailed where endpoints.count > 1 && service != nil {
+            // Another Mac took the remembered address; Bonjour finds this one by name.
+            return try await connect(over: [service!], host: host)
+        } catch {
+            disconnect()
+            throw error
+        }
+    }
+
+    /// Races the endpoints and authenticates over the first one ready.
+    private func connect(over endpoints: [NWEndpoint], host: HostEndpoint) async throws -> ConnectStage {
+        connection?.cancel()
+        connection = nil
+        handshake = nil
+        inbox = []
+        lastNotice = nil
+        let race = ConnectionRace()
+        self.race = race
         let router = router, audio = audio
-        framed.start { [weak self] event in
+        let framed = try await race.first(of: endpoints, label: "client") { [weak self] framed, event in
             // Media stays off the main actor; only control messages hop over.
             if case let .frame(frame) = event {
                 if frame.kind == .video, let packet = try? VideoPacket(decoding: frame.payload) { router.deliver(packet); return }
@@ -57,13 +75,15 @@ final class LiveHostConnection: HostConnectionProtocol {
             }
             DispatchQueue.main.async { self?.receive(event, from: framed) }
         }
-        connectingKind = host.kind
-        do {
-            return try await authenticate(framed, host: host)
-        } catch {
-            disconnect()
-            throw error
+        guard self.race === race else {
+            framed.cancel()
+            throw CancellationError()
         }
+        self.race = nil
+        connection = framed
+        // A close that arrived before `connection` was set was dropped by `receive`.
+        guard framed.isOpen else { throw MirageError.hostUnreachable(name: host.name) }
+        return try await authenticate(framed, host: host)
     }
 
     func pair(code: PairingCode) async throws -> ConnectStage {
@@ -119,6 +139,8 @@ final class LiveHostConnection: HostConnectionProtocol {
     }
 
     func disconnect() {
+        race?.cancel()
+        race = nil
         router.setKeyframeRequester(nil)
         audio.stop()
         if let connection {
