@@ -71,7 +71,7 @@ extension StreamView: UIGestureRecognizerDelegate, UIPointerInteractionDelegate 
     }
 
     /// The stream a mouse or trackpad acts on: the captured one, wherever the locked iPad pointer happens to be.
-    private var mouseOwner: StreamView {
+    var mouseOwner: StreamView {
         RawMouse.shared.drivesPointer ? RawMouse.shared.target ?? self : self
     }
 

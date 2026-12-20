@@ -85,8 +85,18 @@ extension StreamView {
     }
 
     @objc func pinched(_ recognizer: UIPinchGestureRecognizer) {
-        let centroid = recognizer.location(in: self)
-        switch recognizer.state {
+        if recognizer.state == .began {
+            // A trackpad pinch has no touches and arrives under the locked iPad pointer; it belongs to the Mac pointer's pane.
+            pinchTarget = recognizer.numberOfTouches == 0 && RawMouse.shared.drivesPointer ? mouseOwner : self
+        }
+        let target = pinchTarget ?? self
+        if recognizer.state != .began, recognizer.state != .changed { pinchTarget = nil }
+        let centroid = target === self ? recognizer.location(in: self) : target.viewPoint(target.pointer)
+        target.pinch(recognizer.state, scale: recognizer.scale, around: centroid)
+    }
+
+    private func pinch(_ state: UIGestureRecognizer.State, scale pinchScale: CGFloat, around centroid: CGPoint) {
+        switch state {
         case .began:
             let anchor = CGPoint(x: (centroid.x - zoomOrigin.x) / zoomScale, y: (centroid.y - zoomOrigin.y) / zoomScale)
             pinchStart = PinchStart(scale: zoomScale, anchor: anchor)
@@ -94,7 +104,7 @@ extension StreamView {
         case .changed:
             guard let start = pinchStart else { return }
             // The point under the fingers stays under them, so the pinch also pans.
-            let scale = min(max(start.scale * recognizer.scale, 1), maximumScale)
+            let scale = min(max(start.scale * pinchScale, 1), maximumScale)
             setZoom(scale, origin: CGPoint(x: centroid.x - start.anchor.x * scale, y: centroid.y - start.anchor.y * scale))
         default:
             pinchStart = nil

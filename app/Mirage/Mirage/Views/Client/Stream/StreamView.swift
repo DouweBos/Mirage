@@ -74,6 +74,7 @@ final class StreamView: UIView, UIKeyInput {
     var momentumLink: CADisplayLink?
     var lastMomentumTime: CFTimeInterval = 0
     var pinchStart: PinchStart?
+    weak var pinchTarget: StreamView?
     var lastPanTranslation = CGPoint.zero
     var lastScrollTranslation = CGPoint.zero
     private var heldKeys: Set<UInt16> = []
